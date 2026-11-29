@@ -613,11 +613,7 @@ class PemesananController extends Controller
                     'raw_payload' => $response,
                 ]);
             } else {
-                do {
-                    $kodePembayaran = sprintf('TNI-%04d-%04d', random_int(0, 9999), random_int(0, 9999));
-                } while (Cash::where('payment_code', $kodePembayaran)->exists());
-
-                $payment->cash()->create(['payment_code' => $kodePembayaran]);
+                $payment->cash()->create(['payment_code' => $this->kodePembayaranTunai()]);
             }
 
             return $payment;
@@ -766,6 +762,30 @@ class PemesananController extends Controller
         do {
             $kode = 'TRX-'.str_pad((string) ((int) Rental::query()->max('rental_id') + 1), 6, '0', STR_PAD_LEFT);
         } while (Rental::where('trx_code', $kode)->exists());
+
+        return $kode;
+    }
+
+    /**
+     * Unique TNI-XXXX-XXXX code whose eight characters mix letters and digits.
+     */
+    private function kodePembayaranTunai(): string
+    {
+        $alfabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+        do {
+            $isi = '';
+
+            for ($i = 0; $i < 8; $i++) {
+                $isi .= $alfabet[random_int(0, strlen($alfabet) - 1)];
+            }
+
+            $kode = 'TNI-'.substr($isi, 0, 4).'-'.substr($isi, 4, 4);
+        } while (
+            ! preg_match('/[A-Z]/', $isi)
+            || ! preg_match('/[0-9]/', $isi)
+            || Cash::where('payment_code', $kode)->exists()
+        );
 
         return $kode;
     }

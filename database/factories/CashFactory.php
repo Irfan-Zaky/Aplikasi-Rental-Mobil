@@ -18,7 +18,7 @@ class CashFactory extends Factory
     {
         return [
             'payment_id' => Payment::factory(),
-            'payment_code' => 'TNI-'.fake()->unique()->bothify('????-????'),
+            'payment_code' => 'TNI-'.strtoupper(fake()->unique()->bothify('??##-??##')),
         ];
     }
 }

@@ -112,7 +112,7 @@
                         <hr class="text-muted opacity-25 my-1" />
                         <div class="d-flex justify-content-between align-items-center pt-1">
                             <span class="text-muted small">{{ data_get($pesananTerakhir, 'total_biaya', 'Rp 0') }}</span>
-                            <a href="{{ url('/customer/detail-pesanan') }}?id={{ data_get($pesananTerakhir, 'id') }}"
+                            <a href="{{ route('customer.detail-pesanan', ['id' => data_get($pesananTerakhir, 'id')]) }}"
                                 class="text-decoration-none small fw-bold d-inline-flex align-items-center gap-1"
                                 style="color: #0b1d33">
                                 <span>Lihat Detail</span>

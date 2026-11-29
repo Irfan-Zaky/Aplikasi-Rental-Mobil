@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\Car;
 use App\Models\CarPhoto;
+use App\Models\Rental;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -58,6 +59,32 @@ class CustomerMainPagesTest extends TestCase
         $this->actingAs($customer)->get(route('customer.beranda'))
             ->assertOk()
             ->assertSee('Customer Beranda');
+    }
+
+    public function test_tautan_detail_pesanan_di_beranda_membuka_detail_pesanan(): void
+    {
+        $customer = Account::factory()->create();
+        $car = Car::factory()->create(['merk' => 'Toyota', 'nama_mobil' => 'Avanza']);
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'car_id' => $car->car_id,
+            'start_date' => '2026-11-25 00:00:00',
+            'end_date' => '2026-11-26 23:59:59',
+        ]);
+
+        $url = route('customer.detail-pesanan', ['id' => $rental->rental_id], false);
+
+        $this->actingAs($customer)->get(route('customer.beranda'))
+            ->assertOk()
+            ->assertSee($url, false)
+            ->assertSee('Toyota Avanza')
+            ->assertSee('25 Nov - 26 Nov 2026')
+            ->assertSee('Rp 1.000.000')
+            ->assertSee('Menunggu Pembayaran');
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Detail Pesanan');
     }
 
     public function test_profil_menampilkan_data_customer_yang_login(): void

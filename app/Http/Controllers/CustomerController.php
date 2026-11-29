@@ -33,10 +33,20 @@ class CustomerController extends Controller
             ->where('status', RentalStatus::Selesai)
             ->count();
 
-        $pesananTerakhir = $user->rentals()
-            ->with(['mobil.fotoUtama'])
+        $rentalTerakhir = $user->rentals()
+            ->with('mobil')
             ->latest()
             ->first();
+
+        $pesananTerakhir = $rentalTerakhir ? (object) [
+            'id' => $rentalTerakhir->rental_id,
+            'nama_mobil' => $rentalTerakhir->mobil
+                ? ($rentalTerakhir->mobil->merk.' '.$rentalTerakhir->mobil->nama_mobil)
+                : 'Car',
+            'tgl_sewa' => $rentalTerakhir->start_date->format('d M').' - '.$rentalTerakhir->end_date->format('d M Y'),
+            'total_biaya' => 'Rp '.number_format($rentalTerakhir->total_rental + ($rentalTerakhir->late_fee ?? 0), 0, ',', '.'),
+            'status' => $rentalTerakhir->status->value,
+        ] : null;
 
         return view('customer.beranda', [
             'namaCustomer' => $user->name,

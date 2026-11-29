@@ -197,7 +197,7 @@ Index: `(rental_id, status)`, `(status, expires_at)`.
 | Kolom | Tipe | Null | Keterangan |
 |---|---|---|---|
 | payment_id | PK + FK payment.payment_id | tidak | cascadeOnDelete |
-| payment_code | varchar(50) | tidak | **unique**. Format `TNI-XXXX-XXXX` |
+| payment_code | varchar(50) | tidak | **unique**. Format `TNI-XXXX-XXXX` (X = huruf/angka), dibuat saat customer memilih Tunai |
 | timestamps | | | |
 
 ### booking_history

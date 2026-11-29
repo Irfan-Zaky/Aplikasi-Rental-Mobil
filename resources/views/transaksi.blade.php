@@ -3,6 +3,20 @@
 @section('title', 'Pesanan / Transaksi')
 
 @section('content')
+    @if (session('success'))
+        <div class="alert alert-success py-2 small" role="alert">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger py-2 small" role="alert">{{ session('error') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger py-2 small" role="alert">
+            @foreach ($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
+
     @php
         $warnaStatus = [
             'Menunggu Pembayaran' => 'warning',
@@ -84,6 +98,7 @@
                             <thead style="background-color: #0d1b2a;">
                                 <tr>
                                     <th class="py-3 ps-3 border-0 text-white" style="background-color: #0d1b2a; color: white !important;">KODE</th>
+                                    <th class="py-3 border-0" style="background-color: #0d1b2a; color: white !important;">KODE TUNAI</th>
                                     <th class="py-3 border-0" style="background-color: #0d1b2a; color: white !important;">CUSTOMER</th>
                                     <th class="py-3 border-0" style="background-color: #0d1b2a; color: white !important;">MOBIL</th>
                                     <th class="py-3 border-0" style="background-color: #0d1b2a; color: white !important;">TANGGAL SEWA</th>
@@ -99,6 +114,19 @@
                                     @endphp
                                     <tr>
                                         <td class="ps-3 fw-bold">{{ $transaksi->kode }}</td>
+                                        <td>
+                                            @if ($transaksi->bisa_verifikasi_tunai)
+                                                <form action="{{ route('admin.transaksi.verifikasi-tunai', $transaksi->id) }}" method="POST" class="d-flex align-items-center gap-1">
+                                                    @csrf
+                                                    <input type="text" name="payment_code" value="{{ old('payment_code') }}"
+                                                           class="form-control form-control-sm" style="width: 150px;" maxlength="13"
+                                                           placeholder="TNI-XXXX-XXXX" pattern="TNI-[A-Z0-9]{4}-[A-Z0-9]{4}" required>
+                                                    <button type="submit" class="btn btn-sm btn-warning text-dark">Validasi</button>
+                                                </form>
+                                            @else
+                                                <span class="text-muted small">{{ $transaksi->kode_pembayaran ?? '-' }}</span>
+                                            @endif
+                                        </td>
                                         <td>{{ $transaksi->nama_customer }}</td>
                                         <td>{{ $transaksi->nama_mobil }}</td>
                                         <td>{{ $transaksi->tgl_sewa }}</td>
@@ -110,7 +138,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted py-4">Belum ada transaksi</td>
+                                        <td colspan="8" class="text-center text-muted py-4">Belum ada transaksi</td>
                                     </tr>
                                 @endforelse
                             </tbody>

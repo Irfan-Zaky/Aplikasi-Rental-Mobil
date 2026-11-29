@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PemesananCarTest extends TestCase
@@ -300,14 +301,48 @@ class PemesananCarTest extends TestCase
 
         $payment = $rental->payments()->firstOrFail();
 
+        $kodePembayaran = $payment->cash->payment_code;
+        $isiKode = Str::replace('TNI-', '', $kodePembayaran);
+
         expect($payment->method)->toBe(PaymentMethod::Tunai)
             ->and($payment->expires_at->toDateTimeString())->toBe('2026-11-24 13:00:00')
-            ->and($payment->cash->payment_code)->toMatch('/^TNI-\d{4}-\d{4}$/');
+            ->and($kodePembayaran)->toMatch('/^TNI-[A-Z0-9]{4}-[A-Z0-9]{4}$/')
+            ->and($isiKode)->toMatch('/[A-Z]/')->toMatch('/[0-9]/');
 
         expect($rental->fresh()->expires_at->toDateTimeString())->toBe('2026-11-24 13:00:00');
 
         $this->get(route('customer.pembayaran-tunai'))->assertOk();
         $this->assertDatabaseCount('payment', 1);
+    }
+
+    public function test_kode_pembayaran_tunai_tidak_sama_untuk_rental_berbeda(): void
+    {
+        $customer = Account::factory()->create();
+
+        $rentalPertama = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::MenungguPembayaran,
+        ]);
+        $rentalKedua = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::MenungguPembayaran,
+        ]);
+
+        $this->actingAs($customer)
+            ->withSession(['pemesanan_terakhir' => $rentalPertama->rental_id])
+            ->get(route('customer.pembayaran-tunai'))
+            ->assertOk();
+
+        $this->withSession(['pemesanan_terakhir' => $rentalKedua->rental_id])
+            ->get(route('customer.pembayaran-tunai'))
+            ->assertOk();
+
+        $kodePertama = $rentalPertama->payments()->firstOrFail()->cash->payment_code;
+        $kodeKedua = $rentalKedua->payments()->firstOrFail()->cash->payment_code;
+
+        expect($kodePertama)->not->toBe($kodeKedua);
+
+        $this->assertDatabaseCount('cash', 2);
     }
 
     public function test_halaman_pembayaran_menolak_pesanan_milik_customer_lain(): void
