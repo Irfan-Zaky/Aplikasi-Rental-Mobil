@@ -30,6 +30,7 @@ class Car extends Model
         'nama_mobil',
         'jenis',
         'status',
+        'nonaktif_at',
         'harga_sewa',
         'nomor_polisi',
         'spesifikasi',
@@ -39,6 +40,7 @@ class Car extends Model
     protected function casts(): array
     {
         return [
+            'nonaktif_at' => 'datetime',
             'harga_sewa' => 'integer',
         ];
     }
@@ -46,7 +48,11 @@ class Car extends Model
     #[Scope]
     protected function tampilDiKatalog(Builder $query): void
     {
-        $query->where('status', '!=', CarStatus::Nonaktif->value);
+        $query->where('status', '!=', CarStatus::Nonaktif->value)
+            ->where(function (Builder $query): void {
+                $query->whereNull('nonaktif_at')
+                    ->orWhere('nonaktif_at', '>', now());
+            });
     }
 
     public function rentals(): HasMany

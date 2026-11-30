@@ -95,6 +95,9 @@
                             <td class="fw-medium">Rp {{ number_format($mobil->harga_sewa, 0, ',', '.') }}</td>
                             <td>
                                 <span class="badge bg-{{ $kelasStatus }} bg-opacity-10 text-{{ $kelasStatus }} border border-{{ $kelasStatus }} px-3 py-2 rounded-pill fw-medium">{{ $mobil->status }}</span>
+                                @if ($mobil->status !== 'Nonaktif' && $mobil->nonaktif_at?->greaterThan(now()))
+                                    <div class="small text-muted mt-1">Nonaktif mulai {{ $mobil->nonaktif_at->translatedFormat('d M Y') }}</div>
+                                @endif
                             </td>
                             <td class="pe-3">
                                 <div class="d-flex gap-1">

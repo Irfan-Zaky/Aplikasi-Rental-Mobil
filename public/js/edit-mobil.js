@@ -2,6 +2,18 @@
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
+    const statusMobil = document.getElementById('status');
+    const kolomTanggalNonaktif = document.getElementById('kolom-tanggal-nonaktif');
+
+    if (statusMobil && kolomTanggalNonaktif) {
+        const perbaruiTanggalNonaktif = function () {
+            kolomTanggalNonaktif.style.display = statusMobil.value === 'Nonaktif' ? '' : 'none';
+        };
+
+        statusMobil.addEventListener('change', perbaruiTanggalNonaktif);
+        perbaruiTanggalNonaktif();
+    }
+
     const tombolGantiFoto = document.getElementById('btn-ganti-foto');
     const gambarMobil = document.getElementById('foto-mobil');
 

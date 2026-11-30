@@ -9,6 +9,8 @@ use App\Http\Requests\UpdateCarRequest;
 use App\Models\Car;
 use App\Models\CarPhoto;
 use App\Models\Rental;
+use App\Services\Car\CarDeactivationService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,16 +111,27 @@ class CarController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateCarRequest $request, Car $mobil): RedirectResponse
+    public function update(UpdateCarRequest $request, Car $mobil, CarDeactivationService $deactivationService): RedirectResponse
     {
         $validated = $request->validated();
 
-        return DB::transaction(function () use ($validated, $mobil): RedirectResponse {
+        return DB::transaction(function () use ($validated, $mobil, $deactivationService): RedirectResponse {
+            $mobil = Car::whereKey($mobil->car_id)->lockForUpdate()->firstOrFail();
+
+            $tanggalEfektif = $validated['status'] === CarStatus::Nonaktif->value
+                ? $deactivationService->tanggalEfektif($mobil, Carbon::parse($validated['nonaktif_at']))
+                : null;
+
+            $statusTersimpan = $tanggalEfektif !== null && $tanggalEfektif->greaterThan(now())
+                ? $mobil->status
+                : $validated['status'];
+
             $mobil->update([
                 'merk' => $validated['merk'],
                 'nama_mobil' => $validated['nama'],
                 'jenis' => $validated['jenis'],
-                'status' => $validated['status'],
+                'status' => $statusTersimpan,
+                'nonaktif_at' => $tanggalEfektif,
                 'harga_sewa' => $validated['harga'],
                 'nomor_polisi' => $validated['plat'],
                 'spesifikasi' => $validated['spesifikasi'],
@@ -166,8 +179,14 @@ class CarController extends Controller
                 }
             }
 
+            $pesan = match (true) {
+                $tanggalEfektif?->greaterThan(now()) => 'Car dijadwalkan nonaktif mulai '.$tanggalEfektif->format('d F Y').'.',
+                $validated['status'] === CarStatus::Nonaktif->value => 'Car dinonaktifkan mulai hari ini.',
+                default => 'Perubahan mobil berhasil disimpan.',
+            };
+
             return redirect()->route('admin.data-mobil.index')
-                ->with('success', 'Perubahan mobil berhasil disimpan.');
+                ->with('success', $pesan);
         });
     }
 

@@ -33,6 +33,13 @@ class UpdateCarRequest extends FormRequest
             'nama' => ['required', 'string', 'max:255'],
             'jenis' => ['required', Rule::in(['MPV', 'SUV', 'Hatchback', 'Sedan'])],
             'status' => ['required', Rule::in(array_column(CarStatus::cases(), 'value'))],
+            'nonaktif_at' => [
+                Rule::requiredIf($this->input('status') === CarStatus::Nonaktif->value),
+                'nullable',
+                'date',
+                'date_format:Y-m-d',
+                'after_or_equal:today',
+            ],
             'harga' => ['required', 'integer', 'min:0'],
             'plat' => [
                 'required',
@@ -67,6 +74,7 @@ class UpdateCarRequest extends FormRequest
     {
         return [
             'nama' => 'nama mobil',
+            'nonaktif_at' => 'tanggal nonaktif',
             'harga' => 'harga sewa',
             'plat' => 'nomor polisi',
             'fotos' => 'foto mobil',

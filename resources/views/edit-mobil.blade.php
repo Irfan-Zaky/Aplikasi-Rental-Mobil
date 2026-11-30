@@ -15,6 +15,9 @@
             ];
         })->values();
         $fotoUtama = $fotoAwal->firstWhere('utama', true) ?? $fotoAwal->first();
+        $tanggalNonaktif = old('nonaktif_at', $mobil->nonaktif_at?->greaterThan(now())
+            ? $mobil->nonaktif_at->toDateString()
+            : now()->toDateString());
     @endphp
 
     @include('components.admin-header', [
@@ -88,6 +91,15 @@
                                             <option value="{{ $status->value }}" @selected(old('status', $mobil->status ?? '') === $status->value)>{{ $status->value }}</option>
                                         @endforeach
                                     </select>
+                                </div>
+
+                                <div class="col-12 col-md-6" id="kolom-tanggal-nonaktif" style="{{ old('status', $mobil->status ?? '') !== App\Enums\CarStatus::Nonaktif->value ? 'display: none;' : '' }}">
+                                    <label for="nonaktif_at" class="form-label fw-medium small text-dark">Tanggal Mulai Nonaktif</label>
+                                    <input type="date" name="nonaktif_at" id="nonaktif_at" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ $tanggalNonaktif }}" min="{{ now()->toDateString() }}" />
+                                    <div class="form-text small">Bila ada pesanan yang melewati tanggal ini, sistem otomatis memindahkan nonaktif ke hari setelah pesanan terakhir.</div>
+                                    @error('nonaktif_at')
+                                        <div class="text-danger small mt-1">{{ $message }}</div>
+                                    @enderror
                                 </div>
 
                                 <div class="col-12 col-md-6">

@@ -92,6 +92,7 @@ Login memakai satu input yang dicocokkan ke `email`, `no_hp`, atau `username`.
 | harga_sewa | unsignedInteger | Harga per hari |
 | spesifikasi | text | |
 | status | varchar(20), default `Tersedia` | **Perubahan**: sebelumnya enum 3 nilai. Data `Perawatan` dipetakan ke `Perbaikan` |
+| nonaktif_at | datetime, null | Tanggal mulai berlaku status `Nonaktif` yang dijadwalkan admin. **Index** |
 | deleted_at | timestamp, null | **Perubahan**: soft delete |
 | timestamps | | |
 
@@ -231,6 +232,7 @@ Tabel transaksi punya FK, urutannya tidak boleh dibalik. Implementasi sudah mema
 | 7 | `cash` | Baru |
 | 8 | `booking_history` | Baru |
 | 9 | `rental`: tambah `customer_sim_photo` | Ubah tabel (migration baru) |
+| 10 | `car`: tambah `nonaktif_at` (datetime, null, index) | Ubah tabel (migration baru) |
 
 Jangan membuat migration untuk kolom verifikasi di `account` (lihat bagian 4).
 

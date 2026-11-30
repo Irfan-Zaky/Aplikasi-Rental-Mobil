@@ -52,6 +52,7 @@ Satu model `Account` (tabel `account`), pembeda hanya `role`.
 - Rental menjadi `Berjalan` → mobil `Disewa`.
 - Rental `Selesai` → mobil `Tersedia` (hanya bila status saat itu `Disewa`).
 - `Perbaikan` dan `Nonaktif` hanya diubah admin (atau aturan F003).
+- Status `Nonaktif` dapat dijadwalkan lewat A-04. Sebelum tanggal efektif tiba, status mobil belum berubah dan mobil tetap tampil di katalog.
 
 ### 2.4 Pengelompokan tampilan
 
@@ -69,10 +70,11 @@ Dipakai pada ringkasan C-04 dan filter tab C-17. `Dibatalkan` hanya tampil di ta
 
 ### 3.1 Ketersediaan
 
-Mobil **dapat dipesan** untuk periode `[S, E]` bila **keduanya** terpenuhi:
+Mobil **dapat dipesan** untuk periode `[S, E]` bila **ketiganya** terpenuhi:
 
 1. `car.status` bukan `Perbaikan` / `Nonaktif` dan `deleted_at` kosong.
 2. Tidak ada rental lain berstatus pemblokir dengan `existing.start_date <= E AND existing.end_date >= S`.
+3. `car.nonaktif_at` kosong atau `car.nonaktif_at > E` (jadwal nonaktif belum mulai).
 
 Status pemblokir: `Menunggu Pembayaran` (hanya bila `expires_at > now()`), `Menunggu Verifikasi`, `Pembayaran Berhasil`, `Berjalan`, `Terlambat`.
 
@@ -140,6 +142,7 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 |---|---|---|
 | `rentals:expire` | tiap menit | Batalkan rental `Menunggu Pembayaran`/`Menunggu Verifikasi` yang punya payment `Sewa` masih `Menunggu Pembayaran` dengan `payment.expires_at <= now()`; payment itu → `Kadaluarsa`. Payment `Menunggu Konfirmasi`/`Berhasil` dilewati. |
 | `rentals:tick` | tiap menit | `Pembayaran Berhasil` → `Berjalan` (mobil → `Disewa`) saat `start_date` tiba. `Berjalan` → `Terlambat` saat lewat `end_date`. |
+| `mobils:deactivate-scheduled` | tiap menit | Mengubah mobil menjadi `Nonaktif` saat `nonaktif_at` tiba. Bila masih ada rental pemblokir yang melewati jadwal, `nonaktif_at` dimundurkan ke hari setelah rental terakhir. |
 | `mobils:purge-inactive` | harian | Soft delete mobil `Nonaktif` yang tidak lagi punya rental pemblokir. |
 
 ### 3.7 Konfigurasi
@@ -217,6 +220,15 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 - Mobil tanpa rental berstatus pemblokir → **soft delete** langsung.
 - Mobil dengan rental berstatus pemblokir → status diubah ke `Nonaktif` (tidak muncul di katalog, tidak bisa dipesan, data dipertahankan). Setelah semua rental pemblokir selesai, scheduler melakukan soft delete.
 - Riwayat transaksi tidak pernah ikut terhapus.
+
+**Aturan menonaktifkan lewat Edit (A-04):**
+
+- Admin memilih status `Nonaktif` dan menentukan tanggal mulai nonaktif (tidak boleh sebelum hari ini).
+- Tanggal efektif = tanggal pilihan admin, atau hari setelah `end_date` rental pemblokir terakhir bila ada pesanan yang melewati tanggal pilihan tersebut. Rental pemblokir mengikuti aturan 3.1.
+- Sebelum tanggal efektif, `car.status` belum diubah dan mobil tetap tampil serta dapat dipesan untuk tanggal sebelum efektif. Tanggal efektif disimpan di `car.nonaktif_at`.
+- Bila tanggal efektif adalah hari ini, status langsung menjadi `Nonaktif`.
+- Scheduler `mobils:deactivate-scheduled` mengubah status menjadi `Nonaktif` otomatis saat tanggal efektif tiba.
+- Memilih status selain `Nonaktif` membatalkan jadwal (`nonaktif_at` dikosongkan).
 
 **Alternatif:** data tidak lengkap/tidak valid → tampilkan error, admin memperbaiki.
 

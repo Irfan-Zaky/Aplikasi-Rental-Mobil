@@ -23,6 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyMinute()
             ->withoutOverlapping(5);
 
+        $schedule->command('mobils:deactivate-scheduled')
+            ->everyMinute()
+            ->withoutOverlapping(5);
+
         $schedule->command('mobils:purge-inactive')
             ->daily()
             ->withoutOverlapping(30);

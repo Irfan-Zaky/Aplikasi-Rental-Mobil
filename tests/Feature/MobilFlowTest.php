@@ -432,6 +432,134 @@ class CarFlowTest extends TestCase
         Storage::disk('public')->assertEmpty();
     }
 
+    public function test_edit_status_nonaktif_memindahkan_jadwal_ke_hari_setelah_pemesanan_terakhir(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => 'Tersedia']);
+        Rental::factory()->for($mobil, 'mobil')->create([
+            'status' => RentalStatus::MenungguVerifikasi,
+            'start_date' => '2026-12-02 00:00:00',
+            'end_date' => '2026-12-05 23:59:59',
+            'expires_at' => null,
+        ]);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => 'Nonaktif',
+            'nonaktif_at' => '2026-12-02',
+        ]))
+            ->assertRedirect('/admin/data-mobil')
+            ->assertSessionHas('success', 'Car dijadwalkan nonaktif mulai 06 December 2026.');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Tersedia',
+            'nonaktif_at' => '2026-12-06 00:00:00',
+        ]);
+    }
+
+    public function test_edit_status_nonaktif_tanpa_pemesanan_memakai_tanggal_pilihan_admin(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => 'Tersedia']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => 'Nonaktif',
+            'nonaktif_at' => '2026-12-10',
+        ]))
+            ->assertRedirect('/admin/data-mobil')
+            ->assertSessionHas('success', 'Car dijadwalkan nonaktif mulai 10 December 2026.');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Tersedia',
+            'nonaktif_at' => '2026-12-10 00:00:00',
+        ]);
+    }
+
+    public function test_edit_status_nonaktif_hari_ini_langsung_menonaktifkan_mobil(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => 'Tersedia']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => 'Nonaktif',
+            'nonaktif_at' => '2026-12-01',
+        ]))
+            ->assertRedirect('/admin/data-mobil')
+            ->assertSessionHas('success', 'Car dinonaktifkan mulai hari ini.');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Nonaktif',
+            'nonaktif_at' => '2026-12-01 00:00:00',
+        ]);
+    }
+
+    public function test_edit_status_lain_membatalkan_jadwal_nonaktif(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create([
+            'status' => 'Tersedia',
+            'nonaktif_at' => '2026-12-10 00:00:00',
+        ]);
+
+        $this->put(route('admin.data-mobil.update', $mobil), $this->payloadCar($mobil))
+            ->assertRedirect('/admin/data-mobil');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Tersedia',
+            'nonaktif_at' => null,
+        ]);
+    }
+
+    public function test_edit_status_nonaktif_tanpa_tanggal_ditolak(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => 'Tersedia']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => 'Nonaktif',
+        ]))
+            ->assertSessionHasErrors(['nonaktif_at']);
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Tersedia',
+            'nonaktif_at' => null,
+        ]);
+    }
+
+    public function test_edit_status_nonaktif_dengan_tanggal_lalu_ditolak(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => 'Tersedia']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => 'Nonaktif',
+            'nonaktif_at' => '2026-11-30',
+        ]))
+            ->assertSessionHasErrors(['nonaktif_at']);
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => 'Tersedia',
+            'nonaktif_at' => null,
+        ]);
+    }
+
     /**
      * @return array<string, mixed>
      */

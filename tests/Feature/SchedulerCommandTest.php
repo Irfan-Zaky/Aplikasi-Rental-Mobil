@@ -34,6 +34,44 @@ it('memulai sewa yang sudah tiba dan menandai yang terlambat', function (): void
         ->and(BookingHistory::whereIn('rental_id', [$sewaDimulai->rental_id, $sewaTerlambat->rental_id])->count())->toBe(2);
 });
 
+it('menonaktifkan mobil saat tanggal jadwal nonaktif tiba', function (): void {
+    $this->travelTo('2026-12-02 09:00:00');
+
+    $mobilJatuhTempo = Car::factory()->create([
+        'status' => CarStatus::Tersedia,
+        'nonaktif_at' => '2026-12-02 00:00:00',
+    ]);
+    $mobilBelumJatuhTempo = Car::factory()->create([
+        'status' => CarStatus::Tersedia,
+        'nonaktif_at' => '2026-12-03 00:00:00',
+    ]);
+
+    $this->artisan('mobils:deactivate-scheduled')->assertSuccessful();
+
+    expect($mobilJatuhTempo->fresh()->status)->toBe(CarStatus::Nonaktif->value)
+        ->and($mobilBelumJatuhTempo->fresh()->status)->toBe(CarStatus::Tersedia->value);
+});
+
+it('memundurkan jadwal nonaktif bila masih ada rental pemblokir', function (): void {
+    $this->travelTo('2026-12-02 09:00:00');
+
+    $mobil = Car::factory()->create([
+        'status' => CarStatus::Tersedia,
+        'nonaktif_at' => '2026-12-02 00:00:00',
+    ]);
+    Rental::factory()->for($mobil, 'mobil')->create([
+        'status' => RentalStatus::PembayaranBerhasil,
+        'start_date' => '2026-12-02 00:00:00',
+        'end_date' => '2026-12-04 23:59:59',
+        'expires_at' => null,
+    ]);
+
+    $this->artisan('mobils:deactivate-scheduled')->assertSuccessful();
+
+    expect($mobil->fresh()->status)->toBe(CarStatus::Tersedia->value)
+        ->and($mobil->fresh()->nonaktif_at->toDateString())->toBe('2026-12-05');
+});
+
 it('menghapus mobil nonaktif yang tidak punya rental pemblokir', function (): void {
     $mobilDihapus = Car::factory()->create(['status' => CarStatus::Nonaktif]);
     $mobilDitahan = Car::factory()->create(['status' => CarStatus::Nonaktif]);

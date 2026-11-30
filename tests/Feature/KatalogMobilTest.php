@@ -32,6 +32,22 @@ it('hides inactive cars from the catalog while keeping cars under repair', funct
         ->assertDontSee('Avanza Nonaktif');
 });
 
+it('hides a scheduled car from the catalog once its effective date arrives', function () {
+    $this->travelTo('2026-12-02 09:00:00');
+
+    $customer = Account::factory()->create();
+    Car::factory()->create([
+        'nama_mobil' => 'Avanza Jadwal Nonaktif',
+        'status' => CarStatus::Tersedia->value,
+        'nonaktif_at' => '2026-12-02 00:00:00',
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('customer.katalog'))
+        ->assertOk()
+        ->assertDontSee('Avanza Jadwal Nonaktif');
+});
+
 it('excludes inactive cars from the brand and type filter options', function () {
     $customer = Account::factory()->create();
 

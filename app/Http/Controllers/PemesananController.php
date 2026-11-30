@@ -672,6 +672,10 @@ class PemesananController extends Controller
             return false;
         }
 
+        if ($mobil->nonaktif_at !== null && $end->greaterThanOrEqualTo($mobil->nonaktif_at)) {
+            return false;
+        }
+
         return ! Rental::query()
             ->where('car_id', $mobil->car_id)
             ->where('start_date', '<=', $end)
