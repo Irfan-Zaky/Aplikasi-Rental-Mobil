@@ -6,7 +6,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\PaymentType;
 use App\Enums\RentalStatus;
-use App\Http\Requests\VerifikasiTunaiRequest;
 use App\Models\Car;
 use App\Models\Payment;
 use App\Models\Rental;
@@ -111,11 +110,6 @@ class AdminController extends Controller
                 'total_biaya' => 'Rp '.number_format($rental->total_rental, 0, ',', '.'),
                 'status' => $rental->status->value,
                 'metode_pembayaran' => $paymentSewa?->method?->value ?? '-',
-                'kode_pembayaran' => $paymentSewa?->cash?->payment_code,
-                'bisa_verifikasi_tunai' => $rental->status === RentalStatus::MenungguPembayaran
-                    && $paymentSewa?->method === PaymentMethod::Tunai
-                    && $paymentSewa?->status === PaymentStatus::MenungguPembayaran
-                    && ($paymentSewa->expires_at === null || $paymentSewa->expires_at->greaterThan(now())),
             ];
         });
 
@@ -172,8 +166,7 @@ class AdminController extends Controller
 
         $terlambat = now()->greaterThan($rental->end_date);
 
-        $bisaDikonfirmasi = $rental->status === RentalStatus::MenungguVerifikasi
-            && $paymentSewa?->status === PaymentStatus::MenungguKonfirmasi;
+        $bisaDikonfirmasi = $this->bisaKonfirmasiPembayaran($rental->status, $paymentSewa);
 
         return view('detail-transaksi', [
             'transaksi' => $transaksiObj,
@@ -215,56 +208,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Validate a cash payment code shown by the customer at the garage (F006).
-     */
-    public function verifikasiTunai(VerifikasiTunaiRequest $request, Rental $rental): RedirectResponse
-    {
-        $kodePembayaran = $request->validated()['payment_code'];
-        $admin = $request->user();
-
-        $pesanGagal = DB::transaction(function () use ($rental, $admin, $kodePembayaran): ?string {
-            $rentalTerkunci = Rental::whereKey($rental->rental_id)->lockForUpdate()->firstOrFail();
-
-            if ($rentalTerkunci->status !== RentalStatus::MenungguPembayaran) {
-                return 'Transaksi ini tidak menunggu kode tunai.';
-            }
-
-            $payment = $rentalTerkunci->payments()
-                ->where('type', PaymentType::Sewa)
-                ->where('method', PaymentMethod::Tunai)
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                ! $payment
-                || $payment->status !== PaymentStatus::MenungguPembayaran
-                || ! $payment->cash()->where('payment_code', $kodePembayaran)->exists()
-            ) {
-                return 'Kode pembayaran tidak ditemukan.';
-            }
-
-            if ($payment->expires_at !== null && $payment->expires_at->lessThanOrEqualTo(now())) {
-                return 'Kode pembayaran sudah kedaluwarsa.';
-            }
-
-            $payment->update(['status' => PaymentStatus::MenungguKonfirmasi]);
-
-            $rentalTerkunci->transitionTo(
-                RentalStatus::MenungguVerifikasi,
-                $admin,
-                'Kode tunai divalidasi admin di garasi'
-            );
-
-            return null;
-        });
-
-        return $pesanGagal === null
-            ? back()->with('success', 'Kode tunai terverifikasi. Pembayaran menunggu konfirmasi.')
-            : back()->with('error', $pesanGagal);
-    }
-
-    /**
-     * Confirm a verified payment and issue booking/invoice codes (F006).
+     * Confirm a payment and issue booking/invoice codes (F006).
      */
     public function konfirmasiPembayaran(Request $request, Rental $rental): RedirectResponse
     {
@@ -273,19 +217,17 @@ class AdminController extends Controller
         DB::transaction(function () use ($rental, $admin): void {
             $rentalTerkunci = Rental::whereKey($rental->rental_id)->lockForUpdate()->firstOrFail();
 
-            abort_unless(
-                $rentalTerkunci->status === RentalStatus::MenungguVerifikasi,
-                409,
-                'Pesanan ini tidak menunggu konfirmasi pembayaran.'
-            );
-
             $payment = $rentalTerkunci->payments()
                 ->where('type', PaymentType::Sewa)
-                ->where('status', PaymentStatus::MenungguKonfirmasi)
+                ->whereIn('status', [PaymentStatus::MenungguPembayaran, PaymentStatus::MenungguKonfirmasi])
                 ->lockForUpdate()
                 ->first();
 
-            abort_unless($payment, 409, 'Pembayaran sewa belum siap dikonfirmasi.');
+            abort_unless(
+                $this->bisaKonfirmasiPembayaran($rentalTerkunci->status, $payment),
+                409,
+                'Pesanan ini tidak menunggu konfirmasi pembayaran.'
+            );
 
             $payment->update([
                 'status' => PaymentStatus::Berhasil,
@@ -308,6 +250,25 @@ class AdminController extends Controller
         });
 
         return back()->with('success', 'Pembayaran berhasil dikonfirmasi.');
+    }
+
+    /**
+     * QRIS is confirmed after the webhook; cash is confirmed directly from Menunggu Pembayaran (F006).
+     */
+    private function bisaKonfirmasiPembayaran(RentalStatus $status, ?Payment $payment): bool
+    {
+        if (! $payment) {
+            return false;
+        }
+
+        if ($status === RentalStatus::MenungguVerifikasi) {
+            return $payment->status === PaymentStatus::MenungguKonfirmasi;
+        }
+
+        return $status === RentalStatus::MenungguPembayaran
+            && $payment->method === PaymentMethod::Tunai
+            && $payment->status === PaymentStatus::MenungguPembayaran
+            && ($payment->expires_at === null || $payment->expires_at->greaterThan(now()));
     }
 
     /**

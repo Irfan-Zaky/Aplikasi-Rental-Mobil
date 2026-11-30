@@ -297,7 +297,9 @@ class PemesananCarTest extends TestCase
             ->withSession(['pemesanan_terakhir' => $rental->rental_id])
             ->get(route('customer.pembayaran-tunai'))
             ->assertOk()
-            ->assertSee('Rp 500.000');
+            ->assertSee('Rp 500.000')
+            ->assertSee('id="tunai-timer"', false)
+            ->assertSee('data-expires-at="2026-11-24T13:00:00+00:00"', false);
 
         $payment = $rental->payments()->firstOrFail();
 

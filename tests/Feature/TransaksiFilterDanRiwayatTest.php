@@ -370,7 +370,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         ]);
     }
 
-    public function test_admin_memvalidasi_kode_tunai_lalu_mengonfirmasi_pembayaran(): void
+    public function test_admin_mengonfirmasi_pembayaran_tunai_langsung_dari_detail(): void
     {
         $this->travelTo('2026-11-24 10:00:00');
 
@@ -388,28 +388,13 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $payment->cash()->create(['payment_code' => 'TNI-A1B2-C3D4']);
 
         $this->actingAs($this->admin)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rental), ['payment_code' => 'TNI-A1B2-C3D4'])
-            ->assertRedirect()
-            ->assertSessionHas('success');
-
-        $this->assertDatabaseHas('payment', [
-            'payment_id' => $payment->payment_id,
-            'status' => PaymentStatus::MenungguKonfirmasi->value,
-        ]);
-        $this->assertDatabaseHas('rental', [
-            'rental_id' => $rental->rental_id,
-            'status' => RentalStatus::MenungguVerifikasi->value,
-        ]);
-        $this->assertDatabaseHas('booking_history', [
-            'rental_id' => $rental->rental_id,
-            'sequence_no' => 1,
-            'status' => RentalStatus::MenungguVerifikasi->value,
-            'changed_by' => $this->admin->account_id,
-            'note' => 'Kode tunai divalidasi admin di garasi',
-        ]);
+            ->get(route('admin.transaksi.show', $rental))
+            ->assertOk()
+            ->assertSee(route('admin.transaksi.konfirmasi-pembayaran', $rental), false);
 
         $this->post(route('admin.transaksi.konfirmasi-pembayaran', $rental))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('payment', [
             'payment_id' => $payment->payment_id,
@@ -425,42 +410,12 @@ class TransaksiFilterDanRiwayatTest extends TestCase
 
         $this->assertDatabaseHas('booking_history', [
             'rental_id' => $rental->rental_id,
-            'sequence_no' => 2,
+            'sequence_no' => 1,
             'status' => RentalStatus::PembayaranBerhasil->value,
         ]);
     }
 
-    public function test_admin_menolak_kode_tunai_yang_tidak_ditemukan(): void
-    {
-        $rental = Rental::factory()->create([
-            'account_id' => $this->customer->account_id,
-            'status' => RentalStatus::MenungguPembayaran,
-        ]);
-        $payment = Payment::factory()->create([
-            'rental_id' => $rental->rental_id,
-            'method' => PaymentMethod::Tunai,
-            'status' => PaymentStatus::MenungguPembayaran,
-            'expires_at' => now()->addHours(2),
-        ]);
-        $payment->cash()->create(['payment_code' => 'TNI-A1B2-C3D4']);
-
-        $this->actingAs($this->admin)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rental), ['payment_code' => 'TNI-Z9Y8-X7W6'])
-            ->assertRedirect()
-            ->assertSessionHas('error', 'Kode pembayaran tidak ditemukan.');
-
-        $this->assertDatabaseHas('payment', [
-            'payment_id' => $payment->payment_id,
-            'status' => PaymentStatus::MenungguPembayaran->value,
-        ]);
-        $this->assertDatabaseHas('rental', [
-            'rental_id' => $rental->rental_id,
-            'status' => RentalStatus::MenungguPembayaran->value,
-        ]);
-        $this->assertDatabaseCount('booking_history', 0);
-    }
-
-    public function test_admin_menolak_kode_tunai_yang_sudah_kedaluwarsa(): void
+    public function test_admin_menolak_konfirmasi_tunai_yang_sudah_kedaluwarsa(): void
     {
         $this->travelTo('2026-11-24 10:00:00');
 
@@ -477,9 +432,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $payment->cash()->create(['payment_code' => 'TNI-A1B2-C3D4']);
 
         $this->actingAs($this->admin)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rental), ['payment_code' => 'TNI-A1B2-C3D4'])
-            ->assertRedirect()
-            ->assertSessionHas('error', 'Kode pembayaran sudah kedaluwarsa.');
+            ->post(route('admin.transaksi.konfirmasi-pembayaran', $rental))
+            ->assertStatus(409);
 
         $this->assertDatabaseHas('payment', [
             'payment_id' => $payment->payment_id,
@@ -492,15 +446,17 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $this->assertDatabaseCount('booking_history', 0);
     }
 
-    public function test_admin_tidak_dapat_memakai_kode_tunai_dari_transaksi_lain(): void
+    public function test_admin_mencari_transaksi_menggunakan_kode_tunai(): void
     {
         $rentalSatu = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
             'status' => RentalStatus::MenungguPembayaran,
+            'trx_code' => 'TRX-TUNAI-01',
         ]);
         $rentalDua = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
             'status' => RentalStatus::MenungguPembayaran,
+            'trx_code' => 'TRX-TUNAI-02',
         ]);
 
         $paymentSatu = Payment::factory()->create([
@@ -520,22 +476,13 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $paymentDua->cash()->create(['payment_code' => 'TNI-E5F6-G7H8']);
 
         $this->actingAs($this->admin)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rentalSatu), ['payment_code' => 'TNI-E5F6-G7H8'])
-            ->assertRedirect()
-            ->assertSessionHas('error', 'Kode pembayaran tidak ditemukan.');
-
-        $this->assertDatabaseHas('payment', [
-            'payment_id' => $paymentSatu->payment_id,
-            'status' => PaymentStatus::MenungguPembayaran->value,
-        ]);
-        $this->assertDatabaseHas('payment', [
-            'payment_id' => $paymentDua->payment_id,
-            'status' => PaymentStatus::MenungguPembayaran->value,
-        ]);
-        $this->assertDatabaseCount('booking_history', 0);
+            ->get(route('admin.transaksi', ['keyword' => 'TNI-A1B2-C3D4']))
+            ->assertOk()
+            ->assertSee('TRX-TUNAI-01')
+            ->assertDontSee('TRX-TUNAI-02');
     }
 
-    public function test_validasi_format_kode_tunai(): void
+    public function test_customer_tidak_dapat_mengonfirmasi_pembayaran_tunai(): void
     {
         $rental = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
@@ -547,36 +494,18 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'status' => PaymentStatus::MenungguPembayaran,
             'expires_at' => now()->addHours(2),
         ]);
-        $payment->cash()->create(['payment_code' => 'TNI-A1B2-C3D4']);
 
-        $this->actingAs($this->admin)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rental), ['payment_code' => 'TNI-12'])
-            ->assertRedirect()
-            ->assertSessionHasErrors('payment_code');
+        $this->actingAs($this->customer)
+            ->post(route('admin.transaksi.konfirmasi-pembayaran', $rental))
+            ->assertForbidden();
 
         $this->assertDatabaseHas('payment', [
             'payment_id' => $payment->payment_id,
             'status' => PaymentStatus::MenungguPembayaran->value,
         ]);
-        $this->assertDatabaseHas('rental', [
-            'rental_id' => $rental->rental_id,
-            'status' => RentalStatus::MenungguPembayaran->value,
-        ]);
     }
 
-    public function test_customer_tidak_dapat_memvalidasi_kode_tunai(): void
-    {
-        $rental = Rental::factory()->create([
-            'account_id' => $this->customer->account_id,
-            'status' => RentalStatus::MenungguPembayaran,
-        ]);
-
-        $this->actingAs($this->customer)
-            ->post(route('admin.transaksi.verifikasi-tunai', $rental), ['payment_code' => 'TNI-A1B2-C3D4'])
-            ->assertForbidden();
-    }
-
-    public function test_halaman_transaksi_menampilkan_form_kode_tunai(): void
+    public function test_halaman_transaksi_tidak_menampilkan_validasi_kode_tunai(): void
     {
         $rental = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
@@ -593,9 +522,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.transaksi', ['filter' => 'tunai']))
             ->assertOk()
-            ->assertSee(route('admin.transaksi.verifikasi-tunai', $rental), false)
-            ->assertSee('name="payment_code"', false)
-            ->assertSee('TNI-XXXX-XXXX');
+            ->assertDontSee('KODE TUNAI')
+            ->assertDontSee('name="payment_code"', false);
     }
 
     public function test_admin_tidak_dapat_mengonfirmasi_qris_yang_belum_dibayar(): void

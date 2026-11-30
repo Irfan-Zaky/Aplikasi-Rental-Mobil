@@ -28,7 +28,8 @@ Satu model `Account` (tabel `account`), pembeda hanya `role`.
 | Dari | Ke | Pemicu | Pelaku |
 |---|---|---|---|
 | (baru) | `Menunggu Pembayaran` | Customer mengonfirmasi pemesanan (C-13) | Customer |
-| `Menunggu Pembayaran` | `Menunggu Verifikasi` | QRIS: webhook Midtrans sukses; Tunai: admin memvalidasi kode tunai di A-08 | Sistem / Admin |
+| `Menunggu Pembayaran` | `Menunggu Verifikasi` | QRIS: webhook Midtrans sukses | Sistem |
+| `Menunggu Pembayaran` | `Pembayaran Berhasil` | Tunai: admin menekan Konfirmasi Pembayaran di A-08 setelah memeriksa dokumen | Admin |
 | `Menunggu Verifikasi` | `Pembayaran Berhasil` | Admin menekan Konfirmasi Pembayaran (QRIS maupun Tunai) | Admin |
 | `Pembayaran Berhasil` | `Berjalan` | `start_date` tiba | Scheduler |
 | `Berjalan` | `Terlambat` | Lewat `end_date` dan belum dikembalikan | Scheduler |
@@ -42,7 +43,7 @@ Satu model `Account` (tabel `account`), pembeda hanya `role`.
 
 ### 2.2 Status pembayaran (`payment.status`)
 
-`Menunggu Pembayaran` → `Menunggu Konfirmasi` → `Berhasil`. Cabang: `Gagal`, `Kadaluarsa`. Ejaan baku: **Kadaluarsa**.
+`Menunggu Pembayaran` → `Menunggu Konfirmasi` → `Berhasil`. Cabang: `Gagal`, `Kadaluarsa`. Ejaan baku: **Kadaluarsa**. Untuk Tunai, admin mengonfirmasi langsung dari `Menunggu Pembayaran` ke `Berhasil`; tidak ada validasi kode tunai.
 
 ### 2.3 Status mobil (`car.status`)
 
@@ -111,16 +112,16 @@ Wajib dalam satu `DB::transaction`:
 |---|---|---|
 | Masa berlaku | 10 menit (`payment.expires_at`) | 3 jam (`payment.expires_at`) |
 | Detail | baris `qris` | baris `cash` (`payment_code` format `TNI-XXXX-XXXX`) |
-| Sukses | Webhook Midtrans → payment `Menunggu Konfirmasi`, rental `Menunggu Verifikasi` | Admin memasukkan kode tunai di A-08 → payment `Menunggu Konfirmasi`, rental `Menunggu Verifikasi`; setelah dokumen diperiksa dan Konfirmasi Pembayaran ditekan → payment `Berhasil`, rental `Pembayaran Berhasil` |
+| Sukses | Webhook Midtrans → payment `Menunggu Konfirmasi`, rental `Menunggu Verifikasi` | Admin mencari transaksi dengan kode tunai, memeriksa dokumen, lalu menekan Konfirmasi Pembayaran di A-08 → payment `Berhasil`, rental `Pembayaran Berhasil` |
 | Gagal | Webhook gagal → payment `Gagal`; customer boleh membuat payment baru selama rental belum `Dibatalkan` | — |
-| Kedaluwarsa | Payment masih `Menunggu Pembayaran` saat `expires_at` lewat → `Kadaluarsa`, rental `Dibatalkan`. Bila sudah `Menunggu Konfirmasi`, tetap menunggu admin | Sama; kode tidak bisa dipakai lagi setelah payment `Kadaluarsa` |
+| Kedaluwarsa | Payment masih `Menunggu Pembayaran` saat `expires_at` lewat → `Kadaluarsa`, rental `Dibatalkan`. Bila sudah `Menunggu Konfirmasi`, tetap menunggu admin | Sama; transaksi dengan payment `Kadaluarsa` tidak bisa dikonfirmasi |
 
 - Saat payment `Sewa` dibuat, `rental.expires_at` ikut disamakan dengan `payment.expires_at` dalam transaksi yang sama, supaya aturan pemblokir tanggal (3.1) dan auto-cancel (3.6) memakai batas waktu yang sama.
 - Satu rental hanya boleh punya **satu payment `Sewa` aktif** (`Menunggu Pembayaran` / `Menunggu Konfirmasi`) pada satu waktu.
 - `amount` = `total_rental`.
 - Gateway QRIS adalah **Midtrans Core API** dengan `payment_type = gopay`. Ikuti dokumen `AI_RULES_PAYMENT_MIDTRANS.md` untuk charge dan webhook.
 - Webhook: `POST /webhooks/qris`, di luar CSRF, wajib verifikasi signature memakai **Signature Secret Key**, lalu ambil status terbaru lewat Get Status Midtrans, dan **idempoten** berdasarkan `qris.qr_ref`. Get Status harus ber-`status_code = 200`, `201` (`201` untuk `pending`), atau `407` (`407` untuk `expire`) dan memiliki `transaction_status`; jika tidak, balas `502` dan jangan ubah status. Dilarang memakai QR simulasi atau `transaction_status` dari notifikasi sebagai fallback.
-- Kode tunai `TNI-XXXX-XXXX` dipakai admin untuk mencari transaksi dan memvalidasi pembayaran di A-08. Kode yang valid memindahkan payment ke `Menunggu Konfirmasi` dan rental ke `Menunggu Verifikasi`; konfirmasi admin berikutnya menghasilkan `Berhasil` / `Pembayaran Berhasil`. Kode yang sudah `Kadaluarsa` ditolak.
+- Kode tunai `TNI-XXXX-XXXX` hanya dipakai admin untuk mencari transaksi di A-02/A-08. Admin mengonfirmasi pembayaran dari halaman detail transaksi setelah memeriksa dokumen; payment menjadi `Berhasil` dan rental `Pembayaran Berhasil`. Transaksi dengan payment `Kadaluarsa` ditolak.
 
 ### 3.5 Kode
 
@@ -264,10 +265,9 @@ Urutan wajib:
 **Tunai:**
 
 1. Customer datang ke garasi dan menunjukkan kode tunai.
-2. Admin memasukkan kode tersebut pada A-02/A-08 (form kode tunai). Kode tidak ditemukan, sudah dipakai, atau payment sudah `Kadaluarsa` → beri pesan, tidak ada konfirmasi.
-3. Kode valid → payment dari `Menunggu Pembayaran` menjadi `Menunggu Konfirmasi`, rental dari `Menunggu Pembayaran` menjadi `Menunggu Verifikasi` dalam satu transaksi; `booking_history` bertambah.
-4. Admin membuka detail transaksi, memeriksa detail dan dokumen verifikasi (KTP, SIM, selfie).
-5. Admin menekan Konfirmasi Pembayaran. Payment menjadi `Berhasil`, rental menjadi `Pembayaran Berhasil`.
+2. Admin mencari transaksi berdasarkan kode tunai tersebut pada A-02/A-08 (pencarian, bukan validasi).
+3. Admin membuka detail transaksi, memeriksa detail dan dokumen verifikasi (KTP, SIM, selfie).
+4. Admin menekan Konfirmasi Pembayaran. Payment dari `Menunggu Pembayaran` menjadi `Berhasil`, rental dari `Menunggu Pembayaran` menjadi `Pembayaran Berhasil`. Kode booking dan invoice terbit.
 
 **QRIS:**
 
@@ -285,7 +285,7 @@ Urutan wajib:
 
 **Alternatif:**
 
-- Data tidak sesuai → admin **tidak** mengonfirmasi. QRIS tetap `Menunggu Verifikasi` / `Menunggu Konfirmasi`; Tunai tetap `Menunggu Verifikasi` / `Menunggu Konfirmasi` bila kode sudah divalidasi, atau `Menunggu Pembayaran` bila belum.
+- Data tidak sesuai → admin **tidak** mengonfirmasi. QRIS tetap `Menunggu Verifikasi` / `Menunggu Konfirmasi`; Tunai tetap `Menunggu Pembayaran`.
 - Admin menekan **Batalkan Pesanan** (alasan wajib → `cancel_reason`, `cancelled_at`) → rental `Dibatalkan`, payment yang belum `Berhasil` → `Kadaluarsa`. Refund di luar lingkup.
 - QRIS belum diterima → payment tetap `Menunggu Pembayaran`, admin belum bisa konfirmasi.
 - QRIS gagal → payment `Gagal`, **tidak** ada invoice dan kode booking.

@@ -24,8 +24,44 @@ class CarFlowTest extends TestCase
         $response = $this->get('/admin/data-mobil');
 
         $response->assertOk()
-            ->assertSee('Tambah Car')
+            ->assertSee('Tambah Mobil')
             ->assertSee(route('admin.data-mobil.create'), false);
+    }
+
+    public function test_foto_mobil_mengikuti_host_dan_skema_permintaan(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['nama_mobil' => 'Mobil Tunnel']);
+        CarPhoto::factory()->create([
+            'car_id' => $mobil->car_id,
+            'is_utama' => true,
+            'path_foto' => 'mobil-fotos/tunnel.jpg',
+        ]);
+
+        $this->get('https://tunnel.example.test/admin/data-mobil')
+            ->assertOk()
+            ->assertSee('https://tunnel.example.test/storage/mobil-fotos/tunnel.jpg', false);
+    }
+
+    public function test_foto_mobil_di_detail_dan_edit_mengikuti_host_dan_skema_permintaan(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create();
+        CarPhoto::factory()->create([
+            'car_id' => $mobil->car_id,
+            'is_utama' => true,
+            'path_foto' => 'mobil-fotos/tunnel.jpg',
+        ]);
+
+        $this->get('https://tunnel.example.test/admin/data-mobil/'.$mobil->car_id)
+            ->assertOk()
+            ->assertSee('https://tunnel.example.test/storage/mobil-fotos/tunnel.jpg', false);
+
+        $this->get('https://tunnel.example.test/admin/data-mobil/'.$mobil->car_id.'/edit')
+            ->assertOk()
+            ->assertSee('https://tunnel.example.test/storage/mobil-fotos/tunnel.jpg', false);
     }
 
     public function test_daftar_mobil_diurutkan_dari_car_id_terbesar(): void

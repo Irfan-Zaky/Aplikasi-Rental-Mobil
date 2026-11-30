@@ -1,6 +1,6 @@
 @extends('layouts.admin', ['active' => 'data-mobil'])
 
-@section('title', 'Data Car')
+@section('title', 'Data Mobil')
 
 @section('content')
     @php
@@ -14,7 +14,7 @@
 
     @include('components.admin-header', [
         'kicker' => 'MANAJEMEN ARMADA',
-        'judul' => 'Data Car',
+        'judul' => 'Data Mobil',
         'deskripsi' => 'Atur dan custom data mobil dengan baik',
     ])
 
@@ -33,7 +33,7 @@
             </div>
             <a href="{{ route('admin.data-mobil.create') }}" class="btn text-white fw-bold px-3 py-2 rounded-3 d-flex align-items-center gap-2 text-decoration-none" style="background-color: #ff7a3d;">
                 <span class="fs-5 lh-1">+</span>
-                <span>Tambah Car</span>
+                <span>Tambah Mobil</span>
             </a>
         </section>
 
@@ -43,7 +43,7 @@
             </div>
 
             <div style="width: 130px;">
-                <select id="jenis" name="jenis" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm">
+                <select id="jenis" name="jenis" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm" onchange="this.form.submit()">
                     <option value="">Jenis</option>
                     @foreach (['MPV', 'SUV', 'Hatchback', 'Sedan'] as $jenis)
                         <option value="{{ $jenis }}" @selected(request('jenis') === $jenis)>{{ $jenis }}</option>
@@ -52,7 +52,7 @@
             </div>
 
             <div style="width: 150px;">
-                <select id="status" name="status" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm">
+                <select id="status" name="status" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm" onchange="this.form.submit()">
                     <option value="">Status</option>
                     @foreach (array_keys($warnaStatus) as $status)
                         <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
@@ -82,7 +82,7 @@
                             $kelasStatus = $warnaStatus[$mobil->status] ?? 'secondary';
                             $pathFoto = $mobil->fotoUtama?->path_foto;
                             $fotoCar = $pathFoto
-                                ? \Illuminate\Support\Facades\Storage::disk('public')->url($pathFoto)
+                                ? asset('storage/'.$pathFoto)
                                 : asset('img_admin/data-mobil/source/1.jpg');
                         @endphp
                         <tr class="border-bottom">

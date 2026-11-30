@@ -528,6 +528,7 @@ class PemesananController extends Controller
             'kodePembayaran' => $payment->cash?->payment_code ?? '-',
             'totalBiaya' => $totalBiaya,
             'sisaWaktu' => $sisaWaktu,
+            'waktuBerakhir' => $payment->expires_at?->toIso8601String(),
         ]);
     }
 

@@ -265,7 +265,7 @@ class CarController extends Controller
             ->map(fn (CarPhoto $foto): array => [
                 'id' => $foto->photo_id,
                 'nama' => 'Foto mobil '.$foto->photo_id,
-                'src' => Storage::disk('public')->url($foto->path_foto),
+                'src' => asset('storage/'.$foto->path_foto),
                 'utama' => $foto->is_utama,
             ])
             ->all();
