@@ -78,7 +78,7 @@ Status pemblokir: `Menunggu Pembayaran` (hanya bila `expires_at > now()`), `Menu
 
 Status `Disewa` **tidak** memblokir tanggal lain. Hanya informasi badge.
 
-Badge katalog: `Tersedia`, `Disewa`, `Dalam Perbaikan`, `Tidak Tersedia` (Nonaktif). Mobil `Perbaikan` / `Nonaktif` tidak bisa dipesan.
+Badge katalog: `Tersedia`, `Disewa`, `Dalam Perbaikan`. Mobil `Perbaikan` tampil dengan badge terkait dan tidak bisa dipesan. Mobil `Nonaktif` tidak tampil di katalog dan tidak bisa dipesan.
 
 ### 3.2 Durasi dan harga
 
@@ -194,12 +194,12 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 - **Layar:** C-05, C-06
 - **Hasil:** customer memilih mobil dan lanjut ke F004.
 
-1. Customer membuka katalog. Sistem menampilkan daftar mobil, foto utama, harga/hari, badge status.
-2. Customer mencari dan memfilter berdasarkan **merek, jenis, dan harga sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car`.
+1. Customer membuka katalog. Sistem menampilkan daftar mobil berstatus bukan `Nonaktif`, foto utama, harga/hari, badge status.
+2. Customer mencari dan memfilter berdasarkan **merek, jenis, dan harga sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog.
 3. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status.
 4. Customer menekan Pilih Mobil → F004.
 
-**Alternatif:** mobil `Perbaikan` / `Nonaktif` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil dengan `deleted_at` tidak tampil.
+**Alternatif:** mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
 
 ### F003 — Mengelola Katalog Mobil
 

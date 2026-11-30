@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\CarStatus;
 use Database\Factories\CarFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,6 +41,12 @@ class Car extends Model
         return [
             'harga_sewa' => 'integer',
         ];
+    }
+
+    #[Scope]
+    protected function tampilDiKatalog(Builder $query): void
+    {
+        $query->where('status', '!=', CarStatus::Nonaktif->value);
     }
 
     public function rentals(): HasMany

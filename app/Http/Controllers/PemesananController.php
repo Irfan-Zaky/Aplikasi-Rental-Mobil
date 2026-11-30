@@ -40,6 +40,7 @@ class PemesananController extends Controller
      */
     public function detailCar(Car $mobil): View
     {
+        $mobil = Car::tampilDiKatalog()->findOrFail($mobil->car_id);
         $mobil->load(['fotos', 'fotoUtama']);
 
         return view('customer.detail-mobil', ['mobil' => $mobil]);
@@ -50,7 +51,7 @@ class PemesananController extends Controller
      */
     public function pilihTanggal(Request $request): View
     {
-        $mobil = Car::findOrFail($request->integer('id'));
+        $mobil = Car::tampilDiKatalog()->findOrFail($request->integer('id'));
 
         if ($this->draft('car_id') !== $mobil->car_id) {
             $this->resetDraft(['car_id' => $mobil->car_id]);
@@ -89,7 +90,7 @@ class PemesananController extends Controller
             'tanggal-selesai' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal-mulai'],
         ]);
 
-        $mobil = Car::findOrFail($validated['id']);
+        $mobil = Car::tampilDiKatalog()->findOrFail($validated['id']);
         $start = Carbon::parse($validated['tanggal-mulai'])->startOfDay();
         $end = Carbon::parse($validated['tanggal-selesai'])->endOfDay();
         $durasi = $this->hitungDurasi($start, $end);

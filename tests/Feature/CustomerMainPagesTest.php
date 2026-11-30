@@ -103,11 +103,11 @@ class CustomerMainPagesTest extends TestCase
             ->assertDontSee('Akun Terverifikasi');
     }
 
-    public function test_katalog_menampilkan_semua_mobil(): void
+    public function test_katalog_menampilkan_semua_mobil_yang_tidak_nonaktif(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['nama_mobil' => 'Avanza Satu']);
-        Car::factory()->create(['nama_mobil' => 'Brio Dua']);
+        Car::factory()->create(['nama_mobil' => 'Avanza Satu', 'status' => 'Tersedia']);
+        Car::factory()->create(['nama_mobil' => 'Brio Dua', 'status' => 'Tersedia']);
 
         $this->actingAs($customer)->get(route('customer.katalog'))
             ->assertOk()
@@ -148,6 +148,7 @@ class CustomerMainPagesTest extends TestCase
         $mobil = Car::factory()->create([
             'merk' => 'Toyota',
             'nama_mobil' => 'Avanza Carousel',
+            'status' => 'Tersedia',
         ]);
 
         // Foto 1: Bukan utama
@@ -190,8 +191,8 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_pencarian_kata_kunci(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['merk' => 'Toyota', 'nama_mobil' => 'Avanza Veloz']);
-        Car::factory()->create(['merk' => 'Honda', 'nama_mobil' => 'Civic Turbo']);
+        Car::factory()->create(['merk' => 'Toyota', 'nama_mobil' => 'Avanza Veloz', 'status' => 'Tersedia']);
+        Car::factory()->create(['merk' => 'Honda', 'nama_mobil' => 'Civic Turbo', 'status' => 'Tersedia']);
 
         $response = $this->actingAs($customer)->get(route('customer.katalog', ['keyword' => 'Veloz']));
         $response->assertOk();
@@ -202,8 +203,8 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_filter_merk_menampilkan_pilihan_dropdown_dan_dapat_difilter(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['merk' => 'Daihatsu', 'nama_mobil' => 'Rocky']);
-        Car::factory()->create(['merk' => 'Mitsubishi', 'nama_mobil' => 'Xpander']);
+        Car::factory()->create(['merk' => 'Daihatsu', 'nama_mobil' => 'Rocky', 'status' => 'Tersedia']);
+        Car::factory()->create(['merk' => 'Mitsubishi', 'nama_mobil' => 'Xpander', 'status' => 'Tersedia']);
 
         // Verifikasi opsi select berisi merk yang ada di database
         $respKatalog = $this->actingAs($customer)->get(route('customer.katalog'));
@@ -225,8 +226,8 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_filter_jenis_menampilkan_pilihan_dan_dapat_difilter(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['jenis' => 'SUV', 'nama_mobil' => 'Car SUV']);
-        Car::factory()->create(['jenis' => 'Sedan', 'nama_mobil' => 'Car Sedan']);
+        Car::factory()->create(['jenis' => 'SUV', 'nama_mobil' => 'Car SUV', 'status' => 'Tersedia']);
+        Car::factory()->create(['jenis' => 'Sedan', 'nama_mobil' => 'Car Sedan', 'status' => 'Tersedia']);
 
         $respKatalog = $this->actingAs($customer)->get(route('customer.katalog'));
         $respKatalog->assertOk();
@@ -245,9 +246,9 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_filter_rentang_harga_min_dan_max(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['nama_mobil' => 'Car Murah', 'harga_sewa' => 250000]);
-        Car::factory()->create(['nama_mobil' => 'Car Sedang', 'harga_sewa' => 500000]);
-        Car::factory()->create(['nama_mobil' => 'Car Mahal', 'harga_sewa' => 1000000]);
+        Car::factory()->create(['nama_mobil' => 'Car Murah', 'harga_sewa' => 250000, 'status' => 'Tersedia']);
+        Car::factory()->create(['nama_mobil' => 'Car Sedang', 'harga_sewa' => 500000, 'status' => 'Tersedia']);
+        Car::factory()->create(['nama_mobil' => 'Car Mahal', 'harga_sewa' => 1000000, 'status' => 'Tersedia']);
 
         $response = $this->actingAs($customer)->get(route('customer.katalog', [
             'harga_min' => 400000,
@@ -267,15 +268,19 @@ class CustomerMainPagesTest extends TestCase
         $customer = Account::factory()->create();
         Car::factory()->create([
             'merk' => 'Toyota', 'nama_mobil' => 'Avanza Cocok', 'jenis' => 'SUV', 'harga_sewa' => 500000,
+            'status' => 'Tersedia',
         ]);
         Car::factory()->create([
             'merk' => 'Toyota', 'nama_mobil' => 'Agya MPs', 'jenis' => 'MPV', 'harga_sewa' => 500000,
+            'status' => 'Tersedia',
         ]);
         Car::factory()->create([
             'merk' => 'Honda', 'nama_mobil' => 'BR-V Cocok', 'jenis' => 'SUV', 'harga_sewa' => 500000,
+            'status' => 'Tersedia',
         ]);
         Car::factory()->create([
             'merk' => 'Toyota', 'nama_mobil' => 'Fortuner Mahal', 'jenis' => 'SUV', 'harga_sewa' => 900000,
+            'status' => 'Tersedia',
         ]);
 
         $response = $this->actingAs($customer)->get(route('customer.katalog', [
@@ -297,7 +302,7 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_menampilkan_semua_mobil_tanpa_paginasi(): void
     {
         $customer = Account::factory()->create();
-        $cars = Car::factory()->count(12)->create();
+        $cars = Car::factory()->count(12)->create(['status' => 'Tersedia']);
 
         $response = $this->actingAs($customer)->get(route('customer.katalog'));
 
@@ -310,8 +315,8 @@ class CustomerMainPagesTest extends TestCase
     public function test_katalog_tombol_semua_menampilkan_seluruh_mobil(): void
     {
         $customer = Account::factory()->create();
-        Car::factory()->create(['nama_mobil' => 'Car A']);
-        Car::factory()->create(['nama_mobil' => 'Car B']);
+        Car::factory()->create(['nama_mobil' => 'Car A', 'status' => 'Tersedia']);
+        Car::factory()->create(['nama_mobil' => 'Car B', 'status' => 'Tersedia']);
 
         $response = $this->actingAs($customer)->get(route('customer.katalog'));
         $response->assertOk();

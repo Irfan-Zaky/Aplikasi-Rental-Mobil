@@ -18,6 +18,7 @@ class KatalogController extends Controller
         $hargaMax = $request->filled('harga_max') ? (int) $request->input('harga_max') : null;
 
         $cars = Car::query()
+            ->tampilDiKatalog()
             ->with('fotoUtama')
             ->when($keyword !== '', function (Builder $query) use ($keyword): void {
                 $query->where(function (Builder $query) use ($keyword): void {
@@ -40,6 +41,7 @@ class KatalogController extends Controller
             ->get();
 
         $daftarMerk = Car::query()
+            ->tampilDiKatalog()
             ->whereNotNull('merk')
             ->where('merk', '!=', '')
             ->distinct()
@@ -49,6 +51,7 @@ class KatalogController extends Controller
         $daftarJenis = collect(['MPV', 'SUV', 'Hatchback', 'Sedan'])
             ->merge(
                 Car::query()
+                    ->tampilDiKatalog()
                     ->whereNotNull('jenis')
                     ->where('jenis', '!=', '')
                     ->distinct()
@@ -60,6 +63,7 @@ class KatalogController extends Controller
 
         return view('customer.katalog', [
             'cars' => $cars,
+            'jumlahCar' => $cars->count(),
             'daftarMerk' => $daftarMerk,
             'daftarJenis' => $daftarJenis,
             'keyword' => $keyword,
