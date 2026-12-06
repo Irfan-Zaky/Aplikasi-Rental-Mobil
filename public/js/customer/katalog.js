@@ -1,4 +1,4 @@
-/* Halaman katalog: kalender dengan Enter, pencarian, dan filter via modal. */
+/* Halaman katalog: kalender dengan tombol Terapkan, pencarian, dan filter via modal. */
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
@@ -7,25 +7,67 @@ document.addEventListener('DOMContentLoaded', function () {
     const teksSelesai = document.getElementById('teks-tgl-selesai');
     const jangkarKalender = document.getElementById('jangkar-kalender');
     const tombolUbahTanggal = document.getElementById('btn-ubah-tanggal');
+    const inputTanggalMulai = document.getElementById('input-tanggal-mulai');
+    const inputTanggalSelesai = document.getElementById('input-tanggal-selesai');
+    const tombolTerapkanTanggal = document.getElementById('btn-terapkan-tanggal');
+    const infoRentangTanggal = document.getElementById('info-rentang-tanggal');
     let kalenderSewa = null;
     let kalenderSedangDibuka = false;
 
-    function tampilkanTanggal(instance, tanggalTerpilih) {
-        if (tanggalTerpilih.length !== 2 || !teksMulai || !teksSelesai) {
+    function aturTombolTerapkan(adaRentang) {
+        if (tombolTerapkanTanggal) {
+            tombolTerapkanTanggal.disabled = !adaRentang;
+        }
+    }
+
+    function aturInfoTanggal(jumlahTanggal) {
+        if (!infoRentangTanggal) {
             return;
         }
 
-        teksMulai.textContent = instance.formatDate(tanggalTerpilih[0], 'd M Y');
-        teksSelesai.textContent = instance.formatDate(tanggalTerpilih[1], 'd M Y');
+        if (jumlahTanggal === 2) {
+            infoRentangTanggal.textContent = 'Rentang tanggal terpilih. Tekan Terapkan untuk memperbarui status mobil.';
+        } else if (jumlahTanggal === 1) {
+            infoRentangTanggal.textContent = 'Pilih tanggal selesai untuk melengkapi rentang.';
+        } else {
+            infoRentangTanggal.textContent = 'Pilih tanggal mulai dan selesai, lalu tekan Terapkan. Mobil yang sudah dibooking tetap tampil dengan status Disewa.';
+        }
+    }
+
+    function tampilkanTanggal(instance, tanggalTerpilih) {
+        aturTombolTerapkan(tanggalTerpilih.length === 2);
+        aturInfoTanggal(tanggalTerpilih.length);
+
+        if (tanggalTerpilih.length !== 2) {
+            return;
+        }
+
+        if (teksMulai && teksSelesai) {
+            teksMulai.textContent = instance.formatDate(tanggalTerpilih[0], 'd M Y');
+            teksSelesai.textContent = instance.formatDate(tanggalTerpilih[1], 'd M Y');
+        }
+
+        if (inputTanggalMulai && inputTanggalSelesai) {
+            inputTanggalMulai.value = instance.formatDate(tanggalTerpilih[0], 'Y-m-d');
+            inputTanggalSelesai.value = instance.formatDate(tanggalTerpilih[1], 'Y-m-d');
+        }
     }
 
     if (jangkarKalender && typeof flatpickr === 'function') {
+        const tanggalAwal = inputTanggalMulai?.value && inputTanggalSelesai?.value
+            ? [inputTanggalMulai.value, inputTanggalSelesai.value]
+            : null;
+
         kalenderSewa = flatpickr(jangkarKalender, {
             mode: 'range',
             minDate: 'today',
-            dateFormat: 'd M Y',
+            dateFormat: 'Y-m-d',
+            defaultDate: tanggalAwal,
             showMonths: 1,
-            closeOnSelect: false,
+            closeOnSelect: true,
+            onChange: function (selectedDates, dateStr, instance) {
+                tampilkanTanggal(instance, selectedDates);
+            },
             onOpen: function () {
                 kalenderSedangDibuka = true;
             },
@@ -42,20 +84,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    document.addEventListener('keydown', function (event) {
-        if (event.key !== 'Enter' || !kalenderSedangDibuka || !kalenderSewa) {
-            return;
-        }
-
-        event.preventDefault();
-
-        if (kalenderSewa.selectedDates.length === 2) {
-            tampilkanTanggal(kalenderSewa, kalenderSewa.selectedDates);
-            kalenderSewa.close();
-        } else {
-            window.alert('Pilih tanggal selesai juga ya!');
-        }
-    });
+    // Sinkronkan status tombol Terapkan dengan tanggal yang sudah tersimpan di URL.
+    aturTombolTerapkan(Boolean(inputTanggalMulai?.value && inputTanggalSelesai?.value));
+    aturInfoTanggal(inputTanggalMulai?.value && inputTanggalSelesai?.value ? 2 : 0);
 
     // 2. Enter pada input filter di modal mengirim form pencarian yang sama.
     const formFilter = document.getElementById('form-filter-katalog');
@@ -71,6 +102,22 @@ document.addEventListener('DOMContentLoaded', function () {
             formFilter.submit();
         }
     }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || !kalenderSedangDibuka || !kalenderSewa) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (kalenderSewa.selectedDates.length === 2) {
+            tampilkanTanggal(kalenderSewa, kalenderSewa.selectedDates);
+            kalenderSewa.close();
+            kirimFormFilter();
+        } else {
+            window.alert('Pilih tanggal selesai juga ya!');
+        }
+    });
 
     document.querySelectorAll('#modal-filter-merk input, #modal-filter-jenis input, #modal-filter-harga input')
         .forEach(function (input) {

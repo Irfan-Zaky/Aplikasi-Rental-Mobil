@@ -32,11 +32,25 @@
             class="my-4">
             @csrf
 
+            @if ($errors->any())
+                <div class="alert alert-danger rounded-4 mx-3 mb-4" role="alert">
+                    <p class="fw-bold mb-1">Data belum bisa dilanjutkan</p>
+                    <ul class="mb-0 ps-3 small">
+                        @foreach ($errors->all() as $pesan)
+                            <li>{{ $pesan }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div class="mb-4 px-3">
                 <label for="nama-lengkap" class="h8 fw-bold">Nama Lengkap</label>
                 <input type="text" class="form-control mt-1" style="border-color: #0b1d33" id="nama-lengkap"
                     name="nama_lengkap" placeholder="Masukkan nama lengkap"
                     value="{{ old('nama_lengkap', $namaPenyewa) }}" required />
+                @error('nama_lengkap')
+                    <div class="text-danger small mt-1">{{ $message }}</div>
+                @enderror
             </div>
 
             <div class="mb-4 px-3">
@@ -44,13 +58,19 @@
                 <input type="tel" class="form-control mt-1" style="border-color: #0b1d33" id="nomor-hp"
                     name="nomor_hp" placeholder="08xxxxxxxxxx"
                     value="{{ old('nomor_hp', $nomorHpPenyewa) }}" required />
+                @error('nomor_hp')
+                    <div class="text-danger small mt-1">{{ $message }}</div>
+                @enderror
             </div>
 
             <div class="mb-4 px-3">
                 <label for="nik" class="h8 fw-bold">NIK</label>
                 <input type="text" class="form-control mt-1" style="border-color: #0b1d33" id="nik"
-                    name="nik" placeholder="16 digit nomor KTP" inputmode="numeric" value="{{ old('nik') }}"
-                    required />
+                    name="nik" placeholder="16 digit nomor KTP" inputmode="numeric" maxlength="16"
+                    value="{{ old('nik') }}" required />
+                @error('nik')
+                    <div class="text-danger small mt-1">{{ $message }}</div>
+                @enderror
             </div>
 
             <div class="mb-4 px-3">

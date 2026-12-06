@@ -105,6 +105,7 @@ class CarController extends Controller
         return view('edit-mobil', [
             'mobil' => $mobil,
             'fotos' => $this->dataFoto($mobil),
+            'statusPilihan' => CarStatus::editable(CarStatus::tryFrom($mobil->status)),
         ]);
     }
 

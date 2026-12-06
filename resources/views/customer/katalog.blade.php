@@ -45,21 +45,39 @@
                                 <button id="btn-ubah-tanggal" type="button"
                                     class="btn btn-link p-0 text-primary fw-bold text-decoration-none small">Ubah</button>
                                 <input type="text" id="jangkar-kalender" class="d-none">
+                                <input type="hidden" name="tanggal_mulai" id="input-tanggal-mulai"
+                                    form="form-filter-katalog" value="{{ $tanggalMulai ?? '' }}">
+                                <input type="hidden" name="tanggal_selesai" id="input-tanggal-selesai"
+                                    form="form-filter-katalog" value="{{ $tanggalSelesai ?? '' }}">
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <div class="bg-white rounded-3 p-3 flex-fill">
                                     <p class="text-secondary small mb-1">Mulai</p>
                                     <p id="teks-tgl-mulai" class="fw-bold text-dark mb-0">
-                                        {{ $tanggalMulai ?? 'Pilih tanggal' }}</p>
+                                        {{ filled($tanggalMulai ?? null) ? \Carbon\Carbon::parse($tanggalMulai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
                                 </div>
                                 <i class="bi bi-arrow-right text-primary fs-5 px-1"></i>
                                 <div class="bg-white rounded-3 p-3 flex-fill">
                                     <p class="text-secondary small mb-1">Selesai</p>
                                     <p id="teks-tgl-selesai" class="fw-bold text-dark mb-0">
-                                        {{ $tanggalSelesai ?? 'Pilih tanggal' }}</p>
+                                        {{ filled($tanggalSelesai ?? null) ? \Carbon\Carbon::parse($tanggalSelesai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
                                 </div>
                             </div>
-                           
+                            <div class="d-flex align-items-center gap-2 mt-3">
+                                <button type="submit" form="form-filter-katalog" id="btn-terapkan-tanggal"
+                                    class="btn text-white rounded-pill px-4 py-2 fw-semibold flex-fill"
+                                    style="background-color: #ff7a3d;"
+                                    @disabled(! (filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null)))>
+                                    Terapkan
+                                </button>
+                                @if (filled($tanggalMulai ?? null) || filled($tanggalSelesai ?? null))
+                                    <a href="{{ request()->fullUrlWithQuery(['tanggal_mulai' => null, 'tanggal_selesai' => null]) }}"
+                                        class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-medium text-decoration-none">Hapus</a>
+                                @endif
+                            </div>
+                            <p id="info-rentang-tanggal" class="text-secondary small mb-0 mt-2">
+                                Pilih tanggal mulai dan selesai, lalu tekan <strong>Terapkan</strong>. Mobil yang sudah dibooking tetap tampil dengan status <strong>Disewa</strong>.
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -262,7 +280,9 @@
 
                 <div class="d-flex justify-content-between align-items-center my-3">
                     <h2 class="fw-bold m-0 fs-5 text-dark">Car Tersedia</h2>
-                    <p id="jumlah-mobil" class="text-secondary small mb-1">{{ $jumlahCar }} mobil</p>
+                    <p id="jumlah-mobil" class="text-secondary small mb-1">
+                        {{ $jumlahCar }} mobil{{ filled($labelRentangTanggal ?? null) ? ' untuk '.$labelRentangTanggal : '' }}
+                    </p>
                 </div>
 
                 <div id="daftar-mobil">
@@ -270,13 +290,40 @@
                         @php
                             $fotoUtama = data_get($mobil, 'fotoUtama.path_foto');
                             $srcFoto = $fotoUtama ? asset('storage/'.$fotoUtama) : asset('img/foto-mobil-kecil.png');
+                            $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+                            $terboking = $adaFilterTanggal && in_array($mobil->car_id, $carIdsTerboking ?? [], true);
+                            $dalamPerbaikan = $mobil->status === \App\Enums\CarStatus::Perbaikan->value;
+                            $jadwalNonaktif = $adaFilterTanggal
+                                && $mobil->nonaktif_at !== null
+                                && $mobil->nonaktif_at->lessThanOrEqualTo(\Carbon\Carbon::parse($tanggalSelesai)->endOfDay());
+                            $dapatDipesan = ! $dalamPerbaikan && ! ($adaFilterTanggal && ($terboking || $jadwalNonaktif));
+
+                            if ($adaFilterTanggal) {
+                                $labelStatus = $terboking
+                                    ? 'Disewa'
+                                    : ($dalamPerbaikan ? 'Perbaikan' : ($jadwalNonaktif ? 'Nonaktif' : 'Tersedia'));
+                            } else {
+                                $labelStatus = $mobil->status ?? 'Tersedia';
+                            }
+
+                            $kelasStatus = match ($labelStatus) {
+                                'Disewa' => 'bg-primary-subtle text-primary',
+                                'Perbaikan' => 'bg-warning-subtle text-warning',
+                                'Nonaktif' => 'bg-danger-subtle text-danger',
+                                default => 'bg-success-subtle text-success',
+                            };
                         @endphp
 
                         <article class="card border-0 rounded-4 shadow-sm p-3 mb-3 bg-white item-mobil"
                             data-merk="{{ $mobil->merk ?? '-' }}" data-jenis="{{ $mobil->jenis ?? '-' }}"
-                            data-harga="{{ $mobil->harga_sewa ?? 0 }}">
-                            <a href="{{ route('customer.detail-mobil', $mobil->car_id) }}"
-                                class="text-decoration-none text-dark d-flex align-items-center gap-3">
+                            data-harga="{{ $mobil->harga_sewa ?? 0 }}" data-tersedia="{{ $dapatDipesan ? '1' : '0' }}">
+                            <a @if ($dapatDipesan) href="{{ route('customer.detail-mobil', array_filter([
+                                    'mobil' => $mobil->car_id,
+                                    'tanggal-mulai' => $tanggalMulai ?? null,
+                                    'tanggal-selesai' => $tanggalSelesai ?? null,
+                                ])) }}" @endif
+                                class="text-decoration-none text-dark d-flex align-items-center gap-3 {{ $dapatDipesan ? '' : 'pe-none opacity-75' }}"
+                                @if (! $dapatDipesan) aria-disabled="true" tabindex="-1" @endif>
                                 <img src="{{ $srcFoto }}" alt="{{ $mobil->nama_mobil ?? 'Car' }}"
                                     class="rounded-3 object-fit-cover" style="width: 110px; height: 80px;" />
                                 <div class="flex-grow-1">
@@ -287,7 +334,19 @@
                                     <p class="fw-bold mb-2" style="color: #0b1d33;">Rp
                                         {{ number_format($mobil->harga_sewa ?? 0, 0, ',', '.') }} / hari</p>
                                     <span
-                                        class="badge rounded-pill bg-success-subtle text-success fw-medium px-3 py-1">{{ $mobil->status ?? 'Tersedia' }}</span>
+                                        class="badge rounded-pill {{ $kelasStatus }} fw-medium px-3 py-1"
+                                        title="{{ $adaFilterTanggal ? 'Status untuk rentang tanggal yang dipilih' : 'Status operasional saat ini, bukan ketersediaan tanggal' }}">{{ $labelStatus }}</span>
+                                    @if ($adaFilterTanggal && $terboking)
+                                        <small class="text-danger d-block mt-1">Tidak tersedia untuk tanggal ini</small>
+                                    @elseif ($dalamPerbaikan)
+                                        <small class="text-warning d-block mt-1">Sedang dalam perbaikan</small>
+                                    @elseif ($adaFilterTanggal && $jadwalNonaktif)
+                                        <small class="text-danger d-block mt-1">Dijadwalkan nonaktif pada rentang ini</small>
+                                    @elseif ($adaFilterTanggal)
+                                        <small class="text-muted d-block mt-1">untuk {{ $labelRentangTanggal }}</small>
+                                    @else
+                                        <small class="text-muted d-block mt-1">Status saat ini</small>
+                                    @endif
                                 </div>
                                 <img src="{{ asset('img/katalog mobil/panah-kanan-bold.svg') }}" alt="" />
                             </a>
@@ -339,5 +398,5 @@
 
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="{{ asset('js/customer/katalog.js') }}"></script>
+    <script src="{{ asset('js/customer/katalog.js') }}?v={{ filemtime(public_path('js/customer/katalog.js')) }}"></script>
 @endpush

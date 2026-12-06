@@ -87,7 +87,7 @@
                                     <label for="status" class="form-label fw-medium small text-dark">Status</label>
                                     <select name="status" id="status" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm" required>
                                         <option value="">Pilih Status</option>
-                                        @foreach (App\Enums\CarStatus::cases() as $status)
+                                        @foreach ($statusPilihan ?? App\Enums\CarStatus::editable() as $status)
                                             <option value="{{ $status->value }}" @selected(old('status', $mobil->status ?? '') === $status->value)>{{ $status->value }}</option>
                                         @endforeach
                                     </select>

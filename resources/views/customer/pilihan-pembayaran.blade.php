@@ -64,8 +64,8 @@
                                     </div>
                                     <div>
                                         <strong class="d-block fs-6 text-dark">QRIS</strong>
-                                        <small class="text-muted">Scan QR, pembayaran diverifikasi otomatis. Berlaku 10
-                                            menit.</small>
+                                        <small class="text-muted">Scan QR, pembayaran diverifikasi otomatis. Berlaku
+                                            {{ $batasWaktuQris ?? '10 menit' }}.</small>
                                     </div>
                                 </label>
 
@@ -87,8 +87,8 @@
 
                                     <div>
                                         <strong class="d-block fs-6 text-dark">Tunai</strong>
-                                        <small class="text-muted"> Bayar di garasi dengan kode pembayaran. Berlaku 3
-                                            jam.</small>
+                                        <small class="text-muted"> Bayar di garasi dengan kode pembayaran. Berlaku
+                                            {{ $batasWaktuTunai ?? '3 jam' }}.</small>
                                     </div>
                                 </label>
 

@@ -6,5 +6,6 @@ return [
     'pending_ttl_minutes' => (int) env('RENTAL_PENDING_TTL_MINUTES', 30),
     'qris_ttl_minutes' => (int) env('RENTAL_QRIS_TTL_MINUTES', 10),
     'cash_ttl_hours' => (int) env('RENTAL_CASH_TTL_HOURS', 3),
+    'cash_ttl_minutes' => env('RENTAL_CASH_TTL_MINUTES'),
     'late_fee_rate_per_hour' => (float) env('RENTAL_LATE_FEE_RATE_PER_HOUR', 0.06),
 ];

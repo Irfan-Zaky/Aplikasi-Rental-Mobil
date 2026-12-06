@@ -91,7 +91,7 @@ Login memakai satu input yang dicocokkan ke `email`, `no_hp`, atau `username`.
 | nomor_polisi | varchar(15), unique | |
 | harga_sewa | unsignedInteger | Harga per hari |
 | spesifikasi | text | |
-| status | varchar(20), default `Tersedia` | **Perubahan**: sebelumnya enum 3 nilai. Data `Perawatan` dipetakan ke `Perbaikan` |
+| status | varchar(20), default `Tersedia` | **Perubahan**: sebelumnya enum 3 nilai. Data `Perawatan` dipetakan ke `Perbaikan`. `Disewa` hanya diisi sistem dari rental `Berjalan`, bukan input admin |
 | nonaktif_at | datetime, null | Tanggal mulai berlaku status `Nonaktif` yang dijadwalkan admin. **Index** |
 | deleted_at | timestamp, null | **Perubahan**: soft delete |
 | timestamps | | |

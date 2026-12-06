@@ -4,7 +4,10 @@ namespace App\Models;
 
 use App\Enums\CarStatus;
 use App\Enums\RentalStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\RentalFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -104,6 +107,35 @@ class Rental extends Model
     public function bookingHistories(): HasMany
     {
         return $this->hasMany(BookingHistory::class, 'rental_id');
+    }
+
+    /**
+     * Rental yang tanggalnya beririsan dengan rentang inklusif [mulai, selesai].
+     */
+    #[Scope]
+    protected function beririsan(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void
+    {
+        $query->where('start_date', '<=', $selesai)
+            ->where('end_date', '>=', $mulai);
+    }
+
+    /**
+     * Rental yang menahan mobil untuk tanggalnya (aturan 3.1).
+     */
+    #[Scope]
+    protected function pemblokir(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->whereIn('status', [
+                RentalStatus::MenungguVerifikasi->value,
+                RentalStatus::PembayaranBerhasil->value,
+                RentalStatus::Berjalan->value,
+                RentalStatus::Terlambat->value,
+            ])->orWhere(function (Builder $query): void {
+                $query->where('status', RentalStatus::MenungguPembayaran->value)
+                    ->where('expires_at', '>', now());
+            });
+        });
     }
 
     /**

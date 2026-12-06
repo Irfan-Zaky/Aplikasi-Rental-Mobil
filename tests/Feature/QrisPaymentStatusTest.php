@@ -44,11 +44,12 @@ it('mengembalikan status menunggu untuk pembayaran QRIS yang belum dibayar', fun
 
     $this->actingAs($fixture['customer'])
         ->withSession(['pemesanan_terakhir' => $fixture['rental']->rental_id])
-        ->getJson(route('customer.pembayaran-qris.status'))
+        ->getJson(route('customer.pembayaran.status'))
         ->assertOk()
-        ->assertExactJson([
+        ->assertJson([
             'status' => 'Menunggu Pembayaran',
             'paid' => false,
+            'expired' => false,
         ]);
 });
 
@@ -56,11 +57,12 @@ it('mengembalikan paid setelah webhook QRIS diterima', function (): void {
     $fixture = fixtureStatusQris(PaymentStatus::MenungguKonfirmasi, RentalStatus::MenungguVerifikasi);
 
     $this->actingAs($fixture['customer'])
-        ->getJson(route('customer.pembayaran-qris.status', ['id' => $fixture['rental']->rental_id]))
+        ->getJson(route('customer.pembayaran.status', ['id' => $fixture['rental']->rental_id]))
         ->assertOk()
-        ->assertExactJson([
+        ->assertJson([
             'status' => 'Menunggu Konfirmasi',
             'paid' => true,
+            'expired' => false,
         ]);
 });
 
@@ -75,7 +77,7 @@ it('tidak mengembalikan status pembayaran rental milik customer lain', function 
     ]);
 
     $this->actingAs($customer)
-        ->getJson(route('customer.pembayaran-qris.status', ['id' => $rental->rental_id]))
+        ->getJson(route('customer.pembayaran.status', ['id' => $rental->rental_id]))
         ->assertNotFound()
         ->assertJson(['message' => 'Transaksi tidak ditemukan.']);
 });
@@ -99,7 +101,7 @@ it('tetap menampilkan QR dan menyiapkan polling saat pembayaran masih menunggu',
     Http::preventStrayRequests();
 
     $fixture = fixtureStatusQris(PaymentStatus::MenungguPembayaran, RentalStatus::MenungguPembayaran);
-    $statusUrl = route('customer.pembayaran-qris.status', ['id' => $fixture['rental']->rental_id]);
+    $statusUrl = route('customer.pembayaran.status', ['id' => $fixture['rental']->rental_id]);
     $waktuBerakhir = $fixture['payment']->expires_at->toIso8601String();
 
     $this->actingAs($fixture['customer'])
@@ -109,6 +111,7 @@ it('tetap menampilkan QR dan menyiapkan polling saat pembayaran masih menunggu',
         ->assertSee('Scan dengan aplikasi pembayaran')
         ->assertSee($statusUrl)
         ->assertSee('id="qris-timer"', false)
+        ->assertSee('id="pembayaran-gagal"', false)
         ->assertSee('data-expires-at="'.$waktuBerakhir.'"', false)
         ->assertSee('data-paid="false"', false);
 });

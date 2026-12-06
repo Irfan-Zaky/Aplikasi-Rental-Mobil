@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CarStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\CarFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,6 +54,33 @@ class Car extends Model
                 $query->whereNull('nonaktif_at')
                     ->orWhere('nonaktif_at', '>', now());
             });
+    }
+
+    /**
+     * Mobil yang dapat dipesan untuk rentang tanggal tertentu (aturan 3.1).
+     */
+    #[Scope]
+    protected function tersediaUntuk(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void
+    {
+        $query->whereNotIn('status', [CarStatus::Perbaikan->value, CarStatus::Nonaktif->value])
+            ->where(function (Builder $query) use ($selesai): void {
+                $query->whereNull('nonaktif_at')
+                    ->orWhere('nonaktif_at', '>', $selesai);
+            })
+            ->whereDoesntHave('rentals', function (Builder $query) use ($mulai, $selesai): void {
+                $query->beririsan($mulai, $selesai)->pemblokir();
+            });
+    }
+
+    /**
+     * Cek ketersediaan satu mobil untuk rentang tanggal (aturan 3.1).
+     */
+    public function tersediaUntukRentang(CarbonInterface $mulai, CarbonInterface $selesai): bool
+    {
+        return static::query()
+            ->whereKey($this->getKey())
+            ->tersediaUntuk($mulai, $selesai)
+            ->exists();
     }
 
     public function rentals(): HasMany

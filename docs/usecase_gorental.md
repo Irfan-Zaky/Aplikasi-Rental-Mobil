@@ -52,6 +52,7 @@ Satu model `Account` (tabel `account`), pembeda hanya `role`.
 - Rental menjadi `Berjalan` → mobil `Disewa`.
 - Rental `Selesai` → mobil `Tersedia` (hanya bila status saat itu `Disewa`).
 - `Perbaikan` dan `Nonaktif` hanya diubah admin (atau aturan F003).
+- `Disewa` dikelola sistem dan **tidak dapat dipilih** di form tambah/edit mobil. Pilihan status admin hanya `Tersedia`, `Perbaikan`, dan `Nonaktif`; mobil yang sedang `Disewa` tetap dapat diedit dengan status `Disewa` dipertahankan.
 - Status `Nonaktif` dapat dijadwalkan lewat A-04. Sebelum tanggal efektif tiba, status mobil belum berubah dan mobil tetap tampil di katalog.
 
 ### 2.4 Pengelompokan tampilan
@@ -80,7 +81,7 @@ Status pemblokir: `Menunggu Pembayaran` (hanya bila `expires_at > now()`), `Menu
 
 Status `Disewa` **tidak** memblokir tanggal lain. Hanya informasi badge.
 
-Badge katalog: `Tersedia`, `Disewa`, `Dalam Perbaikan`. Mobil `Perbaikan` tampil dengan badge terkait dan tidak bisa dipesan. Mobil `Nonaktif` tidak tampil di katalog dan tidak bisa dipesan.
+Badge katalog: `Tersedia`, `Disewa`, `Perbaikan`, dan `Nonaktif` (bila jadwal nonaktif masuk rentang tanggal). Mobil yang terbooking untuk rentang terpilih **tetap tampil** dengan badge `Disewa` dan tidak bisa dipesan. Mobil `Perbaikan` tampil dengan badge terkait dan tidak bisa dipesan. Mobil `Nonaktif` tidak tampil di katalog dan tidak bisa dipesan.
 
 ### 3.2 Durasi dan harga
 
@@ -119,6 +120,7 @@ Wajib dalam satu `DB::transaction`:
 | Kedaluwarsa | Payment masih `Menunggu Pembayaran` saat `expires_at` lewat → `Kadaluarsa`, rental `Dibatalkan`. Bila sudah `Menunggu Konfirmasi`, tetap menunggu admin | Sama; transaksi dengan payment `Kadaluarsa` tidak bisa dikonfirmasi |
 
 - Saat payment `Sewa` dibuat, `rental.expires_at` ikut disamakan dengan `payment.expires_at` dalam transaksi yang sama, supaya aturan pemblokir tanggal (3.1) dan auto-cancel (3.6) memakai batas waktu yang sama.
+- Kedaluwarsa dieksekusi oleh `rentals:expire` (3.6) dan juga oleh pengecekan server saat halaman pembayaran memanggil `GET /pembayaran/status` atau saat halaman pilihan pembayaran/pembayaran dibuka kembali. Keduanya memakai logika yang sama (`PaymentExpiryService`) sehingga hasilnya idempoten.
 - Satu rental hanya boleh punya **satu payment `Sewa` aktif** (`Menunggu Pembayaran` / `Menunggu Konfirmasi`) pada satu waktu.
 - `amount` = `total_rental`.
 - Gateway QRIS adalah **Midtrans Core API** dengan `payment_type = gopay`. Ikuti dokumen `AI_RULES_PAYMENT_MIDTRANS.md` untuk charge dan webhook.
@@ -154,6 +156,7 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 | `rental.pending_ttl_minutes` | Batas rental sebelum metode bayar dipilih. |
 | `rental.qris_ttl_minutes` | Batas QRIS dan `custom_expiry` Midtrans. |
 | `rental.cash_ttl_hours` | Batas pembayaran Tunai. |
+| `rental.cash_ttl_minutes` | Bila diisi, menimpa `cash_ttl_hours` (dipakai untuk demo kedaluwarsa cepat). |
 | `rental.late_fee_rate_per_hour` | Tarif denda per jam keterlambatan (default `0.06`). |
 | `midtrans.is_production`, `midtrans.server_key`, `midtrans.client_key`, `midtrans.signature_secret_key`, `midtrans.base_url` | Integrasi Midtrans Core API. Server Key untuk charge/status; Signature Secret Key untuk verifikasi webhook. |
 
@@ -198,11 +201,14 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 - **Hasil:** customer memilih mobil dan lanjut ke F004.
 
 1. Customer membuka katalog. Sistem menampilkan daftar mobil berstatus bukan `Nonaktif`, foto utama, harga/hari, badge status.
-2. Customer mencari dan memfilter berdasarkan **merek, jenis, dan harga sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog.
-3. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status.
-4. Customer menekan Pilih Mobil → F004.
+2. Customer mencari dan memfilter berdasarkan **merek, jenis, harga sewa, dan rentang tanggal sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog. Rentang tanggal diterapkan lewat tombol **Terapkan**; tombol **Hapus** mengosongkan pilihan tanggal.
+3. Bila rentang tanggal dipilih, mobil yang lolos filter lain **tetap ditampilkan**. Mobil yang tidak tersedia untuk rentang itu diberi badge `Disewa` (bila terbooking rental pemblokir), `Perbaikan`, atau `Nonaktif` sesuai kondisinya, dan aksi booking (`Pilih Car`) dinonaktifkan. Status badge mengikuti ketersediaan rentang, bukan `car.status`.
+4. Tanpa filter tanggal, badge pada kartu menampilkan **status operasional saat ini** (`car.status`). Status ini bukan ketersediaan tanggal: mobil yang sudah dibooking untuk tanggal tertentu tetap berbadge `Tersedia` hari ini.
+5. Tanggal yang dipilih diteruskan ke halaman detail dan pemilih tanggal agar customer tidak perlu memilih ulang.
+6. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status.
+7. Customer menekan Pilih Mobil → F004.
 
-**Alternatif:** mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
+**Alternatif:** mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil yang terbooking pada rentang tanggal terpilih tetap tampil dengan badge `Disewa` dan tombol Pilih Mobil dinonaktifkan. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
 
 ### F003 — Mengelola Katalog Mobil
 
@@ -212,7 +218,7 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 
 1. Admin membuka Data Mobil (daftar dengan pencarian dan filter merek, jenis, status).
 2. Admin memilih Tambah, Edit, atau Hapus.
-3. Tambah/Edit: admin mengisi foto, merek, nama mobil, jenis, status, harga/hari, nomor polisi, spesifikasi. Sistem memvalidasi dan menyimpan. Nomor polisi unik.
+3. Tambah/Edit: admin mengisi foto, merek, nama mobil, jenis, status, harga/hari, nomor polisi, spesifikasi. Sistem memvalidasi dan menyimpan. Nomor polisi unik. Pilihan status hanya `Tersedia`, `Perbaikan`, dan `Nonaktif`; `Disewa` dikelola sistem dan ditolak bila dikirim manual.
 4. Daftar menampilkan data terbaru.
 
 **Aturan hapus:**
@@ -248,7 +254,7 @@ Urutan wajib:
    - Dengan Sopir → alamat/titik penjemputan wajib (`pickup_point`).
    - Lepas Kunci → pilih `Diantar` atau `Ambil di garasi` (`handover_method`). `Diantar` → alamat pengantaran wajib (`pickup_point`). `Ambil di garasi` → tanpa alamat.
    - Alamat tidak valid → minta isi ulang.
-6. **C-12 Data Diri:** nama lengkap, nomor HP, NIK (16 digit angka), foto KTP, foto SIM, swafoto. Semua wajib (S-03 bila tidak valid); foto KTP, SIM, dan swafoto berupa gambar `jpg`/`jpeg`/`png`/`webp` maksimal 2048 KB.
+6. **C-12 Data Diri:** nama lengkap, nomor HP, NIK (16 digit angka), foto KTP, foto SIM, swafoto. Semua wajib (S-03 bila tidak valid: tampilkan ringkasan kesalahan di atas form dan pesan per field, lalu pertahankan isian teks); foto KTP, SIM, dan swafoto berupa gambar `jpg`/`jpeg`/`png`/`webp` maksimal 2048 KB.
 7. **C-13 Ringkasan:** tampilkan mobil, tanggal, durasi, layanan, penerimaan, lokasi, data penyewa, subtotal, biaya sopir, total. Customer menekan Konfirmasi Pemesanan.
 8. Sistem membuat rental dengan aturan atomik 3.3, lalu mengarahkan ke C-14.
 
@@ -264,9 +270,10 @@ Urutan wajib:
 2. QRIS → buat payment + `qris`, tampilkan QR, nominal, hitung mundur 10 menit, status, instruksi (C-15).
 3. Tunai → buat payment + `cash`, tampilkan kode pembayaran, total, batas 3 jam, instruksi, lokasi garasi (C-16).
 4. Aturan status dan kedaluwarsa mengikuti 3.4.
-5. C-15 memantau status pembayaran dari database (bukan memanggil Midtrans dari browser). Begitu payment menjadi `Menunggu Konfirmasi` atau `Berhasil`, halaman menampilkan "Pembayaran diterima" dan otomatis mengarahkan customer ke C-04. Status rental tetap `Menunggu Verifikasi` sampai admin mengonfirmasi pada F006; polling tidak mengubah status dan tidak menerbitkan booking/invoice.
+5. C-15 dan C-16 memantau status pembayaran dari database (bukan memanggil Midtrans dari browser) lewat `GET /pembayaran/status`. Begitu payment menjadi `Menunggu Konfirmasi` atau `Berhasil`, C-15 menampilkan "Pembayaran diterima" dan otomatis mengarahkan customer ke C-04. Status rental tetap `Menunggu Verifikasi` sampai admin mengonfirmasi pada F006; polling tidak mengubah status dan tidak menerbitkan booking/invoice.
+6. Saat hitung mundur mencapai nol, halaman memanggil endpoint status yang sama. Bila `payment.expires_at` sudah lewat, server membatalkan rental (payment `Kadaluarsa`, rental `Dibatalkan`, `cancelled_at` terisi), halaman menampilkan alert "Pembayaran gagal", lalu mengarahkan customer ke C-04 dengan pesan kegagalan. Server tetap otoritatif: bila jam browser lebih cepat, halaman menyinkronkan ulang hitung mundur dan menunggu.
 
-**Modal:** S-04 (QRIS gagal: Tutup / Bayar Kembali), S-05 (QRIS kedaluwarsa), S-06 (kode tunai kedaluwarsa). S-05 dan S-06 → Kembali ke Dashboard.
+**Modal:** S-04 (QRIS gagal: Tutup / Bayar Kembali), S-05 (QRIS kedaluwarsa), S-06 (kode tunai kedaluwarsa). S-05 dan S-06 berupa alert "Pembayaran gagal" lalu otomatis kembali ke Dashboard.
 
 ### F006 — Konfirmasi Pembayaran
 

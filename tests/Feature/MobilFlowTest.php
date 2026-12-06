@@ -133,12 +133,12 @@ class CarFlowTest extends TestCase
             ->assertSee('id="kotak-upload-foto"', false);
     }
 
-    public function test_status_mobil_valid_mengikuti_semua_nilai_enum_car_status(): void
+    public function test_status_mobil_yang_dapat_diubah_admin_diterima(): void
     {
         $this->authenticateAsAdmin();
         Storage::fake('public');
 
-        foreach (CarStatus::cases() as $status) {
+        foreach (CarStatus::editable() as $status) {
             $this->post('/admin/data-mobil', [
                 'merk' => 'Toyota',
                 'nama' => 'Mobil '.$status->value,
@@ -153,9 +153,65 @@ class CarFlowTest extends TestCase
         }
 
         $this->assertSame(
-            collect(CarStatus::cases())->pluck('value')->sort()->values()->all(),
+            collect(CarStatus::editable())->pluck('value')->sort()->values()->all(),
             Car::query()->pluck('status')->sort()->values()->all(),
         );
+    }
+
+    public function test_status_disewa_tidak_bisa_dipilih_saat_membuat_mobil(): void
+    {
+        $this->authenticateAsAdmin();
+        Storage::fake('public');
+
+        $this->from('/admin/data-mobil/create')->post('/admin/data-mobil', [
+            'merk' => 'Toyota',
+            'nama' => 'Mobil Disewa Manual',
+            'jenis' => 'MPV',
+            'status' => CarStatus::Disewa->value,
+            'harga' => 100000,
+            'plat' => 'B 7777 DIS',
+            'spesifikasi' => 'Spesifikasi mobil',
+            'foto_utama' => '0',
+            'fotos' => [UploadedFile::fake()->image('mobil.jpg')],
+        ])->assertRedirect('/admin/data-mobil/create')
+            ->assertSessionHasErrors('status');
+
+        $this->assertDatabaseMissing('car', ['nomor_polisi' => 'B 7777 DIS']);
+    }
+
+    public function test_status_disewa_tidak_bisa_diubah_manual_lewat_edit(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => CarStatus::Tersedia->value]);
+
+        $this->from(route('admin.data-mobil.edit', $mobil))
+            ->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+                'status' => CarStatus::Disewa->value,
+            ]))
+            ->assertRedirect(route('admin.data-mobil.edit', $mobil))
+            ->assertSessionHasErrors('status');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => CarStatus::Tersedia->value,
+        ]);
+    }
+
+    public function test_mobil_yang_sedang_disewa_tetap_bisa_disimpan_dengan_status_disewa(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['status' => CarStatus::Disewa->value]);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'status' => CarStatus::Disewa->value,
+        ]))->assertRedirect('/admin/data-mobil');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'status' => CarStatus::Disewa->value,
+        ]);
     }
 
     public function test_status_perawatan_ditolak_karena_bukan_nilai_enum(): void

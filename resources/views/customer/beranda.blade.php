@@ -16,6 +16,12 @@
     </nav>
 
     <main style="background-color: aliceblue">
+        @if (session('error'))
+            <section class="px-3 pt-3">
+                <div class="alert alert-danger rounded-4 shadow-sm mb-0" role="alert">{{ session('error') }}</div>
+            </section>
+        @endif
+
         <section class="px-3 p-3 mt-2">
             <div class="bg-white rounded-4 p-2 shadow-sm d-flex align-items-center justify-content-between">
                 <div class="d-flex align-items-center gap-3">

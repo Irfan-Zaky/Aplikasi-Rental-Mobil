@@ -7,11 +7,30 @@
         $mobil = $mobil ?? null;
         $fotos = $mobil?->fotos ? $mobil->fotos->sortByDesc('is_utama')->values() : collect();
         $fotoUtama = $mobil?->fotoUtama?->path_foto;
+        $dapatDipesan = $dapatDipesan ?? true;
+        $labelStatusDetail = $mobil?->status ?? 'Tersedia';
+
+        if (! $dapatDipesan
+            && $labelStatusDetail === \App\Enums\CarStatus::Tersedia->value
+            && filled($tanggalMulai ?? null)
+            && filled($tanggalSelesai ?? null)) {
+            $labelStatusDetail = \App\Enums\CarStatus::Disewa->value;
+        }
+
+        $kelasStatusDetail = match ($labelStatusDetail) {
+            'Disewa' => 'bg-primary bg-opacity-10 text-primary',
+            'Perbaikan' => 'bg-warning bg-opacity-10 text-warning',
+            'Nonaktif' => 'bg-danger bg-opacity-10 text-danger',
+            default => 'bg-success bg-opacity-10 text-success',
+        };
     @endphp
 
     <nav class="navbar bg-white py-3 border-bottom">
         <div class="container-fluid position-relative d-flex justify-content-center align-items-center px-3">
-            <a id="btn-kembali" href="{{ url('/customer/katalog') }}" aria-label="Kembali ke Katalog"
+            <a id="btn-kembali" href="{{ route('customer.katalog', array_filter([
+                'tanggal_mulai' => $tanggalMulai ?? null,
+                'tanggal_selesai' => $tanggalSelesai ?? null,
+            ])) }}" aria-label="Kembali ke Katalog"
                 class="position-absolute start-0 ms-3 d-flex align-items-center justify-content-center rounded-circle bg-light text-decoration-none text-dark fw-bold fs-3 pb-1"
                 style="width: 40px; height: 40px; color: #0b1d33;">&lsaquo;</a>
             <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Detail Car</h2>
@@ -86,8 +105,9 @@
                     <h2 id="nama-mobil" class="card-title fs-4 fw-bold text-dark mb-0">
                         {{ $mobil ? $mobil->merk.' '.$mobil->nama_mobil : '-' }}
                     </h2>
-                    <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 rounded-pill fw-semibold">
-                        {{ $mobil?->status ?? 'tersedia' }}
+                    <span class="badge {{ $kelasStatusDetail }} px-3 py-2 rounded-pill fw-semibold"
+                        title="{{ filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null) ? 'Status untuk rentang tanggal yang dipilih' : 'Status operasional saat ini, bukan ketersediaan tanggal' }}">
+                        {{ $labelStatusDetail }}
                     </span>
                 </div>
 
@@ -120,16 +140,24 @@
             </p>
         </section>
 
-        <form id="form-pilih-mobil" action="{{ route('customer.pilih-tanggal') }}" method="get">
+        <form id="form-pilih-mobil" action="{{ route('customer.pilih-tanggal') }}" method="get"
+            @if (! $dapatDipesan) onsubmit="return false;" @endif>
             <input type="hidden" name="id" id="input-id-mobil" value="{{ $mobil?->car_id ?? '' }}">
+            @if (filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null))
+                <input type="hidden" name="tanggal-mulai" value="{{ $tanggalMulai }}">
+                <input type="hidden" name="tanggal-selesai" value="{{ $tanggalSelesai }}">
+            @endif
             <div class="fixed-bottom bg-white py-3 px-3 border-top shadow-sm">
                 <div class="container p-0">
-                    <button type="submit"
+                    <button type="submit" @disabled(! $dapatDipesan)
                         class="btn text-white w-100 py-3 rounded-1 fw-bold d-flex align-items-center justify-content-center gap-2"
-                        style="background-color: #0b1d33;"> Pilih Car
+                        style="background-color: {{ $dapatDipesan ? '#0b1d33' : '#9aa4b1' }};"> {{ $dapatDipesan ? 'Pilih Car' : 'Tidak Tersedia' }}
                         <img src="{{ asset('img/detail mobil/panah-kanan.svg') }}" alt="lanjut" width="18"
                             height="18" />
                     </button>
+                    @if (! $dapatDipesan)
+                        <p class="text-center text-danger small mt-2 mb-0">Mobil tidak tersedia untuk tanggal yang dipilih.</p>
+                    @endif
                 </div>
             </div>
         </form>

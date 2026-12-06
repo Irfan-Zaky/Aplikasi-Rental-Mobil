@@ -66,7 +66,7 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::get('/ringkasan-pemesanan', [PemesananController::class, 'ringkasan'])->name('ringkasan-pemesanan');
         Route::post('/ringkasan-pemesanan', [PemesananController::class, 'ringkasanStore'])->name('ringkasan-pemesanan.store');
         Route::get('/pilihan-pembayaran', [PemesananController::class, 'pilihanPembayaran'])->name('pilihan-pembayaran');
-        Route::get('/pembayaran-qris/status', [PemesananController::class, 'statusQris'])->name('pembayaran-qris.status');
+        Route::get('/pembayaran/status', [PemesananController::class, 'statusPembayaran'])->name('pembayaran.status');
         Route::get('/pembayaran-qris', [PemesananController::class, 'pembayaranQris'])->name('pembayaran-qris');
         Route::get('/pembayaran-tunai', [PemesananController::class, 'pembayaranTunai'])->name('pembayaran-tunai');
     });

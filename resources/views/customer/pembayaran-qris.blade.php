@@ -10,7 +10,7 @@
     <main
         id="qris-payment"
         class="d-flex flex-column gap-3"
-        data-status-url="{{ route('customer.pembayaran-qris.status', ['id' => $rentalId]) }}"
+        data-status-url="{{ route('customer.pembayaran.status', ['id' => $rentalId]) }}"
         data-dashboard-url="{{ route('customer.beranda') }}"
         data-expires-at="{{ $waktuBerakhir ?? '' }}"
         data-paid="{{ $pembayaranDiterima ? 'true' : 'false' }}"
@@ -26,6 +26,25 @@
             <h6 class="fw-bold text-dark mb-2">Pembayaran diterima</h6>
             <p class="text-muted small mb-3">
                 Pembayaran QRIS berhasil diterima. Status pesanan masih menunggu verifikasi admin.
+            </p>
+            <p class="text-muted small mb-3">Anda akan diarahkan ke dashboard secara otomatis.</p>
+            <a href="{{ route('customer.beranda') }}"
+                class="btn btn-outline-dark w-100 py-3 rounded-pill fw-bold text-decoration-none"
+                style="border-color: #0b1d33; color: #0b1d33;">
+                Ke Dashboard Sekarang
+            </a>
+        </section>
+
+        <section id="pembayaran-gagal" class="card rounded-4 border border-danger p-4 shadow-sm text-center d-none">
+            <div class="d-flex justify-content-center mb-3">
+                <span class="d-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10"
+                    style="width: 72px; height: 72px;">
+                    <span class="text-danger fw-bold fs-3">!</span>
+                </span>
+            </div>
+            <h6 class="fw-bold text-dark mb-2">Pembayaran gagal</h6>
+            <p class="text-muted small mb-3">
+                Batas waktu pembayaran telah habis. Pesanan dibatalkan otomatis.
             </p>
             <p class="text-muted small mb-3">Anda akan diarahkan ke dashboard secara otomatis.</p>
             <a href="{{ route('customer.beranda') }}"
@@ -89,9 +108,14 @@
                 return;
             }
 
+            const elemenTimer = document.getElementById('qris-timer');
+            const statusUrl = root.dataset.statusUrl;
+            const dashboardUrl = root.dataset.dashboardUrl;
+            let waktuBerakhir = Date.parse(root.dataset.expiresAt || '');
             let timerPolling = null;
             let timerHitungMundur = null;
             let dialihkan = false;
+            let sedangMemeriksa = false;
 
             const hentikanTimer = () => {
                 if (timerPolling !== null) {
@@ -115,41 +139,45 @@
                 document.getElementById('qris-sukses')?.classList.remove('d-none');
 
                 window.setTimeout(() => {
-                    window.location.assign(root.dataset.dashboardUrl);
+                    window.location.assign(dashboardUrl);
                 }, 2000);
             };
 
-            const elemenTimer = document.getElementById('qris-timer');
-            const waktuBerakhir = Date.parse(root.dataset.expiresAt || '');
+            const tampilkanGagal = () => {
+                if (dialihkan) {
+                    return;
+                }
 
-            if (elemenTimer && Number.isFinite(waktuBerakhir)) {
-                const perbaruiHitungMundur = () => {
-                    const sisaDetik = Math.max(0, Math.floor((waktuBerakhir - Date.now()) / 1000));
-                    const jam = Math.floor(sisaDetik / 3600);
-                    const menit = Math.floor((sisaDetik % 3600) / 60);
-                    const detik = sisaDetik % 60;
+                dialihkan = true;
+                hentikanTimer();
 
-                    elemenTimer.textContent = [jam, menit, detik]
-                        .map((nilai) => String(nilai).padStart(2, '0'))
-                        .join(':');
+                document.getElementById('qris-pending')?.classList.add('d-none');
+                document.getElementById('pembayaran-gagal')?.classList.remove('d-none');
 
-                    if (sisaDetik === 0) {
-                        window.clearInterval(timerHitungMundur);
-                    }
-                };
+                window.setTimeout(() => {
+                    window.location.assign(dashboardUrl);
+                }, 2500);
+            };
 
-                perbaruiHitungMundur();
-                timerHitungMundur = window.setInterval(perbaruiHitungMundur, 1000);
-            }
+            const formatSisaWaktu = (sisaDetik) => {
+                const jam = Math.floor(sisaDetik / 3600);
+                const menit = Math.floor((sisaDetik % 3600) / 60);
+                const detik = sisaDetik % 60;
 
-            if (root.dataset.paid === 'true') {
-                tampilkanSukses();
-                return;
-            }
+                return [jam, menit, detik]
+                    .map((nilai) => String(nilai).padStart(2, '0'))
+                    .join(':');
+            };
 
-            timerPolling = window.setInterval(async () => {
+            const periksaStatus = async () => {
+                if (dialihkan || sedangMemeriksa) {
+                    return;
+                }
+
+                sedangMemeriksa = true;
+
                 try {
-                    const response = await fetch(root.dataset.statusUrl, {
+                    const response = await fetch(statusUrl, {
                         credentials: 'same-origin',
                         cache: 'no-store',
                         headers: {
@@ -163,13 +191,61 @@
                     }
 
                     const data = await response.json();
+
                     if (data.paid === true) {
                         tampilkanSukses();
+                        return;
+                    }
+
+                    if (data.expired === true) {
+                        tampilkanGagal();
+                        return;
+                    }
+
+                    // Samakan jam browser dengan batas waktu versi server.
+                    const batasServer = Date.parse(data.expires_at || '');
+                    if (Number.isFinite(batasServer) && batasServer > waktuBerakhir) {
+                        waktuBerakhir = batasServer;
+                        mulaiHitungMundur();
                     }
                 } catch (error) {
                     // Poll berikutnya akan mencoba lagi bila jaringan sementara gagal.
+                } finally {
+                    sedangMemeriksa = false;
                 }
-            }, 3000);
+            };
+
+            const mulaiHitungMundur = () => {
+                if (!elemenTimer || !Number.isFinite(waktuBerakhir) || dialihkan) {
+                    return;
+                }
+
+                const perbaruiHitungMundur = () => {
+                    const sisaDetik = Math.max(0, Math.floor((waktuBerakhir - Date.now()) / 1000));
+                    elemenTimer.textContent = formatSisaWaktu(sisaDetik);
+
+                    if (sisaDetik === 0) {
+                        window.clearInterval(timerHitungMundur);
+                        timerHitungMundur = null;
+                        periksaStatus();
+                    }
+                };
+
+                if (timerHitungMundur !== null) {
+                    window.clearInterval(timerHitungMundur);
+                }
+
+                perbaruiHitungMundur();
+                timerHitungMundur = window.setInterval(perbaruiHitungMundur, 1000);
+            };
+
+            if (root.dataset.paid === 'true') {
+                tampilkanSukses();
+                return;
+            }
+
+            mulaiHitungMundur();
+            timerPolling = window.setInterval(periksaStatus, 3000);
         })();
     </script>
 @endpush

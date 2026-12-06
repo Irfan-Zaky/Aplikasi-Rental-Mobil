@@ -31,4 +31,31 @@ class DataDiriRequest extends FormRequest
             'swafoto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
+            'nama_lengkap.max' => 'Nama lengkap maksimal 100 karakter.',
+            'nomor_hp.required' => 'Nomor HP wajib diisi.',
+            'nomor_hp.max' => 'Nomor HP maksimal 15 karakter.',
+            'nik.required' => 'NIK wajib diisi.',
+            'nik.digits' => 'NIK harus terdiri dari 16 digit angka.',
+            'foto_ktp.required' => 'Foto KTP wajib diunggah.',
+            'foto_ktp.image' => 'Foto KTP harus berupa gambar.',
+            'foto_ktp.mimes' => 'Foto KTP harus berformat jpg, jpeg, png, atau webp.',
+            'foto_ktp.max' => 'Foto KTP maksimal 2048 KB.',
+            'foto_sim.required' => 'Foto SIM wajib diunggah.',
+            'foto_sim.image' => 'Foto SIM harus berupa gambar.',
+            'foto_sim.mimes' => 'Foto SIM harus berformat jpg, jpeg, png, atau webp.',
+            'foto_sim.max' => 'Foto SIM maksimal 2048 KB.',
+            'swafoto.required' => 'Swafoto wajib diunggah.',
+            'swafoto.image' => 'Swafoto harus berupa gambar.',
+            'swafoto.mimes' => 'Swafoto harus berformat jpg, jpeg, png, atau webp.',
+            'swafoto.max' => 'Swafoto maksimal 2048 KB.',
+        ];
+    }
 }

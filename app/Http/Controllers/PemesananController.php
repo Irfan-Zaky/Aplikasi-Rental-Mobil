@@ -16,6 +16,7 @@ use App\Models\Cash;
 use App\Models\Payment;
 use App\Models\Rental;
 use App\Services\Midtrans\MidtransClient;
+use App\Services\Payment\PaymentExpiryService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -33,17 +34,52 @@ class PemesananController extends Controller
 {
     private const DRAFT_KEY = 'pemesanan_draft';
 
-    public function __construct(private MidtransClient $midtrans) {}
+    public function __construct(
+        private MidtransClient $midtrans,
+        private PaymentExpiryService $paymentExpiry,
+    ) {}
 
     /**
      * Display the selected car detail (F002).
      */
-    public function detailCar(Car $mobil): View
+    public function detailCar(Request $request, Car $mobil): View
     {
         $mobil = Car::tampilDiKatalog()->findOrFail($mobil->car_id);
         $mobil->load(['fotos', 'fotoUtama']);
 
-        return view('customer.detail-mobil', ['mobil' => $mobil]);
+        $tanggalMulai = $request->string('tanggal-mulai')->toString();
+        $tanggalSelesai = $request->string('tanggal-selesai')->toString();
+
+        return view('customer.detail-mobil', [
+            'mobil' => $mobil,
+            'tanggalMulai' => $tanggalMulai,
+            'tanggalSelesai' => $tanggalSelesai,
+            'dapatDipesan' => $this->mobilDapatDipesan($mobil, $tanggalMulai, $tanggalSelesai),
+        ]);
+    }
+
+    private function mobilDapatDipesan(Car $mobil, string $mulai, string $selesai): bool
+    {
+        if ($mobil->status === CarStatus::Perbaikan->value) {
+            return false;
+        }
+
+        if ($mulai === '' || $selesai === '') {
+            return true;
+        }
+
+        try {
+            $start = Carbon::createFromFormat('!Y-m-d', $mulai)->startOfDay();
+            $end = Carbon::createFromFormat('!Y-m-d', $selesai)->endOfDay();
+        } catch (Throwable) {
+            return true;
+        }
+
+        if ($end->lessThan($start)) {
+            return true;
+        }
+
+        return $mobil->tersediaUntukRentang($start, $end);
     }
 
     /**
@@ -413,7 +449,19 @@ class PemesananController extends Controller
             return redirect()->route('customer.katalog');
         }
 
-        return view('customer.pilihan-pembayaran', ['ringkasan' => $this->ringkasanDariRental($rental)]);
+        $this->paymentExpiry->batalkanJikaKedaluwarsa($rental);
+        $rental->refresh();
+
+        if ($rental->status === RentalStatus::Dibatalkan) {
+            return redirect()->route('customer.beranda')
+                ->with('error', 'Pembayaran gagal: batas waktu pembayaran habis. Pesanan dibatalkan otomatis.');
+        }
+
+        return view('customer.pilihan-pembayaran', [
+            'ringkasan' => $this->ringkasanDariRental($rental),
+            'batasWaktuQris' => $this->batasWaktuLabel(PaymentMethod::QRIS),
+            'batasWaktuTunai' => $this->batasWaktuLabel(PaymentMethod::Tunai),
+        ]);
     }
 
     /**
@@ -425,9 +473,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Return the current QRIS payment status for the customer's polled screen (C-15).
+     * Return the current payment status for the customer's polled screen (C-15/C-16).
      */
-    public function statusQris(Request $request): JsonResponse
+    public function statusPembayaran(Request $request): JsonResponse
     {
         $rentalId = $request->integer('id') ?: session('pemesanan_terakhir');
 
@@ -439,17 +487,29 @@ class PemesananController extends Controller
 
         $payment = $rental->payments()
             ->where('type', PaymentType::Sewa)
-            ->where('method', PaymentMethod::QRIS)
             ->orderByDesc('payment_id')
             ->first();
 
         if (! $payment) {
-            return response()->json(['message' => 'Pembayaran QRIS tidak ditemukan.'], 404);
+            return response()->json(['message' => 'Pembayaran tidak ditemukan.'], 404);
         }
+
+        if ($this->paymentExpiry->paymentSudahKedaluwarsa($payment)
+            && $this->paymentExpiry->batalkanJikaKedaluwarsa($rental)) {
+            session()->flash('error', 'Pembayaran gagal: batas waktu pembayaran habis. Pesanan dibatalkan otomatis.');
+            $payment->refresh();
+            $rental->refresh();
+        }
+
+        $kedaluwarsa = $payment->status === PaymentStatus::Kadaluarsa
+            || $rental->status === RentalStatus::Dibatalkan;
 
         return response()->json([
             'status' => $payment->status->value,
             'paid' => in_array($payment->status, [PaymentStatus::MenungguKonfirmasi, PaymentStatus::Berhasil], true),
+            'expired' => $kedaluwarsa,
+            'expires_at' => $payment->expires_at?->toIso8601String(),
+            'redirect_url' => route('customer.beranda'),
         ]);
     }
 
@@ -493,6 +553,16 @@ class PemesananController extends Controller
             );
         }
 
+        if ($payment && $this->paymentExpiry->paymentSudahKedaluwarsa($payment)) {
+            $this->paymentExpiry->batalkanJikaKedaluwarsa($rental);
+            $rental->refresh();
+
+            if ($rental->status === RentalStatus::Dibatalkan) {
+                return redirect()->route('customer.beranda')
+                    ->with('error', 'Pembayaran gagal: batas waktu pembayaran habis. Pesanan dibatalkan otomatis.');
+            }
+        }
+
         if ($rental->status === RentalStatus::MenungguVerifikasi && $payment === null) {
             return redirect()->route('customer.katalog');
         }
@@ -530,6 +600,8 @@ class PemesananController extends Controller
             'totalBiaya' => $totalBiaya,
             'sisaWaktu' => $sisaWaktu,
             'waktuBerakhir' => $payment->expires_at?->toIso8601String(),
+            'batasWaktuLabel' => $this->batasWaktuLabel(PaymentMethod::Tunai),
+            'rentalId' => $rental->rental_id,
         ]);
     }
 
@@ -547,9 +619,7 @@ class PemesananController extends Controller
                 return $aktif;
             }
 
-            $expiresAt = $metode === PaymentMethod::QRIS
-                ? now()->addMinutes((int) config('rental.qris_ttl_minutes'))
-                : now()->addHours((int) config('rental.cash_ttl_hours'));
+            $expiresAt = $this->batasBayar($metode);
 
             $rentalTerkunci->update(['expires_at' => $expiresAt]);
 
@@ -622,6 +692,36 @@ class PemesananController extends Controller
         });
     }
 
+    private function batasBayar(PaymentMethod $metode): Carbon
+    {
+        if ($metode === PaymentMethod::QRIS) {
+            return now()->addMinutes((int) config('rental.qris_ttl_minutes'));
+        }
+
+        $menitTunai = config('rental.cash_ttl_minutes');
+
+        if (filled($menitTunai)) {
+            return now()->addMinutes((int) $menitTunai);
+        }
+
+        return now()->addHours((int) config('rental.cash_ttl_hours'));
+    }
+
+    private function batasWaktuLabel(PaymentMethod $metode): string
+    {
+        if ($metode === PaymentMethod::QRIS) {
+            return (int) config('rental.qris_ttl_minutes').' menit';
+        }
+
+        $menitTunai = config('rental.cash_ttl_minutes');
+
+        if (filled($menitTunai)) {
+            return (int) $menitTunai.' menit';
+        }
+
+        return (int) config('rental.cash_ttl_hours').' jam';
+    }
+
     private function formatSisaWaktu(?Carbon $expiresAt): string
     {
         if (! $expiresAt) {
@@ -668,29 +768,9 @@ class PemesananController extends Controller
 
     private function mobilTersedia(Car $mobil, Carbon $start, Carbon $end): bool
     {
-        if (in_array($mobil->status, [CarStatus::Perbaikan->value, CarStatus::Nonaktif->value], true)) {
-            return false;
-        }
-
-        if ($mobil->nonaktif_at !== null && $end->greaterThanOrEqualTo($mobil->nonaktif_at)) {
-            return false;
-        }
-
-        return ! Rental::query()
-            ->where('car_id', $mobil->car_id)
-            ->where('start_date', '<=', $end)
-            ->where('end_date', '>=', $start)
-            ->where(function ($query): void {
-                $query->whereIn('status', [
-                    RentalStatus::MenungguVerifikasi->value,
-                    RentalStatus::PembayaranBerhasil->value,
-                    RentalStatus::Berjalan->value,
-                    RentalStatus::Terlambat->value,
-                ])->orWhere(function ($query): void {
-                    $query->where('status', RentalStatus::MenungguPembayaran->value)
-                        ->where('expires_at', '>', now());
-                });
-            })
+        return Car::query()
+            ->whereKey($mobil->car_id)
+            ->tersediaUntuk($start, $end)
             ->exists();
     }
 

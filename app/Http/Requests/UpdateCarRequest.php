@@ -32,7 +32,12 @@ class UpdateCarRequest extends FormRequest
             'merk' => ['required', 'string', 'max:255'],
             'nama' => ['required', 'string', 'max:255'],
             'jenis' => ['required', Rule::in(['MPV', 'SUV', 'Hatchback', 'Sedan'])],
-            'status' => ['required', Rule::in(array_column(CarStatus::cases(), 'value'))],
+            'status' => [
+                'required',
+                Rule::in(CarStatus::editableValues(
+                    $mobil?->status === CarStatus::Disewa->value ? CarStatus::Disewa : null
+                )),
+            ],
             'nonaktif_at' => [
                 Rule::requiredIf($this->input('status') === CarStatus::Nonaktif->value),
                 'nullable',
