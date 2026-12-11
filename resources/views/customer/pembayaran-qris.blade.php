@@ -169,6 +169,8 @@
                     .join(':');
             };
 
+            // Polling hanya menanyakan status ke server. Browser tidak pernah
+            // mengubah status pembayaran; webhook/admin/scheduler yang melakukannya.
             const periksaStatus = async () => {
                 if (dialihkan || sedangMemeriksa) {
                     return;
@@ -192,11 +194,14 @@
 
                     const data = await response.json();
 
+                    // "paid" juga true saat Menunggu Konfirmasi: uang sudah diterima
+                    // gateway, tetapi admin masih harus memverifikasi pesanan.
                     if (data.paid === true) {
                         tampilkanSukses();
                         return;
                     }
 
+                    // "expired" berarti payment Kadaluarsa atau rental Dibatalkan.
                     if (data.expired === true) {
                         tampilkanGagal();
                         return;
@@ -245,6 +250,7 @@
             }
 
             mulaiHitungMundur();
+            // Cek status ke server setiap 3 detik sampai halaman dialihkan.
             timerPolling = window.setInterval(periksaStatus, 3000);
         })();
     </script>

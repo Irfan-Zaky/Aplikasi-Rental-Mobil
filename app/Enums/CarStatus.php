@@ -2,6 +2,11 @@
 
 namespace App\Enums;
 
+/**
+ * Status operasional mobil (kolom car.status).
+ *
+ * Disewa dikelola otomatis oleh Rental::transitionTo(), bukan input manual admin.
+ */
 enum CarStatus: string
 {
     case Tersedia = 'Tersedia';

@@ -13,6 +13,12 @@ use Illuminate\Database\Eloquent\Collection;
 
 #[Signature('mobils:purge-inactive')]
 #[Description('Menghapus mobil Nonaktif yang sudah tidak memiliki rental pemblokir.')]
+/**
+ * Menghapus (soft delete) mobil Nonaktif yang sudah tidak punya rental pemblokir.
+ *
+ * Status pemblokir diambil dari RentalStatus::isBlocking() agar aturannya sama
+ * dengan pengecekan ketersediaan di katalog.
+ */
 class PurgeInactiveCarsCommand extends Command
 {
     public function handle(): int
@@ -31,6 +37,7 @@ class PurgeInactiveCarsCommand extends Command
             })
             ->chunkById(100, function (Collection $mobils) use (&$dihapus): void {
                 foreach ($mobils as $mobil) {
+                    // SoftDeletes: baris tetap ada, hanya disembunyikan dari query biasa.
                     $mobil->delete();
                     $dihapus++;
                 }

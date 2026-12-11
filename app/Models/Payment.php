@@ -12,6 +12,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
+ * Pembayaran milik satu rental. Satu rental bisa punya beberapa payment:
+ * - type Sewa: pembayaran utama (QRIS atau Tunai).
+ * - type Denda: pembayaran denda keterlambatan.
+ *
+ * Detail metode disimpan di tabel qris atau cash (relasi satu-ke-satu).
+ *
  * @property PaymentStatus $status
  * @property PaymentMethod $method
  * @property PaymentType $type

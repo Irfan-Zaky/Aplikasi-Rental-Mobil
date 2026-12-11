@@ -23,11 +23,15 @@ Route::get('/', fn () => redirect()->route('customer.landing'))->name('landing')
 
 Route::get('/katalog', fn () => redirect()->route('customer.katalog'))->name('katalog');
 
+// Endpoint publik untuk notifikasi pembayaran QRIS dari Midtrans.
+// CSRF dikecualikan di bootstrap/app.php karena pemanggilnya server Midtrans, bukan form browser.
 Route::post('/webhooks/qris', QrisWebhookController::class)->name('webhooks.qris');
 
+// Seluruh halaman customer memakai prefix /customer dan nama route customer.*
 Route::prefix('customer')->name('customer.')->group(function () {
     Route::view('/landing-page', 'customer.landing-page')->name('landing');
 
+    // Halaman login dan daftar akun hanya untuk tamu (belum login).
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthenticatedSessionController::class, 'createCustomer'])->name('login');
         Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
@@ -35,6 +39,7 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::post('/daftar-akun', [RegisteredUserController::class, 'store'])->name('register.store');
     });
 
+    // Halaman yang hanya boleh dibuka customer yang sudah login.
     Route::middleware(['auth', 'customer'])->group(function () {
         Route::get('/beranda', [CustomerController::class, 'beranda'])->name('beranda');
         Route::get('/katalog', [KatalogController::class, 'index'])->name('katalog');
@@ -44,10 +49,12 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::get('/edit-profil', [CustomerController::class, 'editProfil'])->name('edit-profil');
         Route::post('/edit-profil', [CustomerController::class, 'updateProfil'])->name('edit-profil.update');
 
+        // Langkah awal: pilih mobil dan rentang tanggal.
         Route::get('/detail-mobil/{mobil}', [PemesananController::class, 'detailCar'])->name('detail-mobil');
         Route::get('/pilih-tanggal', [PemesananController::class, 'pilihTanggal'])->name('pilih-tanggal');
         Route::get('/ketersediaan-mobil', [PemesananController::class, 'ketersediaanCar'])->name('ketersediaan-mobil');
 
+        // Draft pemesanan: syarat, layanan, dan data diri. Belum ada baris rental di database.
         Route::get('/syarat-dan-ketentuan', [PemesananController::class, 'syarat'])->name('syarat');
         Route::post('/syarat-dan-ketentuan', [PemesananController::class, 'syaratStore'])->name('syarat.store');
 
@@ -63,9 +70,11 @@ Route::prefix('customer')->name('customer.')->group(function () {
             ->whereIn('jenis', ['ktp', 'sim', 'selfie'])
             ->name('data-diri.dokumen');
 
+        // Ringkasan adalah titik pertama yang menulis rental + add_on + booking_history ke database.
         Route::get('/ringkasan-pemesanan', [PemesananController::class, 'ringkasan'])->name('ringkasan-pemesanan');
         Route::post('/ringkasan-pemesanan', [PemesananController::class, 'ringkasanStore'])->name('ringkasan-pemesanan.store');
         Route::get('/pilihan-pembayaran', [PemesananController::class, 'pilihanPembayaran'])->name('pilihan-pembayaran');
+        // Dipakai browser untuk polling status pembayaran; hanya membaca status, tidak mengubahnya.
         Route::get('/pembayaran/status', [PemesananController::class, 'statusPembayaran'])->name('pembayaran.status');
         Route::get('/pembayaran-qris', [PemesananController::class, 'pembayaranQris'])->name('pembayaran-qris');
         Route::get('/pembayaran-tunai', [PemesananController::class, 'pembayaranTunai'])->name('pembayaran-tunai');
@@ -82,6 +91,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Area admin: verifikasi pembayaran, serah terima, penyelesaian, dan pengelolaan mobil.
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin', fn () => redirect()->route('admin.dashboard'))->name('admin.index');
 

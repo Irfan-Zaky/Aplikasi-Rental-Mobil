@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 #[Signature('rentals:tick')]
 #[Description('Memulai sewa yang sudah tiba dan menandai sewa yang lewat batas waktu.')]
+/**
+ * Menjalankan transisi otomatis berdasarkan tanggal:
+ * Pembayaran Berhasil -> Berjalan saat start_date, dan Berjalan -> Terlambat
+ * setelah end_date. Perubahan status tetap lewat Rental::transitionTo().
+ */
 class RentalsTickCommand extends Command
 {
     public function handle(): int
@@ -25,6 +30,7 @@ class RentalsTickCommand extends Command
             ->chunkById(100, function (Collection $rentals) use ($now, &$berjalan, &$terlambat): void {
                 foreach ($rentals as $rental) {
                     DB::transaction(function () use ($rental, $now, &$berjalan, &$terlambat): void {
+                        // Kunci dan baca ulang agar status tidak berubah di tengah proses.
                         $rentalTerkunci = Rental::whereKey($rental->rental_id)
                             ->lockForUpdate()
                             ->first();
@@ -33,6 +39,7 @@ class RentalsTickCommand extends Command
                             return;
                         }
 
+                        // Sudah waktunya mulai: status rental Berjalan + mobil Disewa.
                         if (
                             $rentalTerkunci->status === RentalStatus::PembayaranBerhasil
                             && $rentalTerkunci->start_date->lessThanOrEqualTo($now)
@@ -43,6 +50,7 @@ class RentalsTickCommand extends Command
                             return;
                         }
 
+                        // Sudah melewati tanggal kembali: tandai Terlambat.
                         if (
                             $rentalTerkunci->status === RentalStatus::Berjalan
                             && $rentalTerkunci->end_date->lessThan($now)

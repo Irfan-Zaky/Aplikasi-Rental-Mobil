@@ -16,6 +16,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * Pesanan sewa milik satu customer untuk satu mobil.
+ *
+ * Status rental memakai enum RentalStatus dan hanya boleh diubah lewat
+ * transitionTo() agar transisi tervalidasi dan booking_history selalu tercatat.
+ *
  * @property RentalStatus $status
  */
 class Rental extends Model
@@ -111,6 +116,9 @@ class Rental extends Model
 
     /**
      * Rental yang tanggalnya beririsan dengan rentang inklusif [mulai, selesai].
+     *
+     * Inklusif artinya satu hari yang sama tetap dianggap bentrok. Contoh:
+     * rental 20-22 Desember beririsan dengan permintaan 22-24 Desember.
      */
     #[Scope]
     protected function beririsan(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void
@@ -121,6 +129,9 @@ class Rental extends Model
 
     /**
      * Rental yang menahan mobil untuk tanggalnya (aturan 3.1).
+     *
+     * Menunggu Pembayaran hanya memblokir selama batas waktunya belum lewat,
+     * supaya pesanan yang ditinggalkan customer tidak menahan mobil selamanya.
      */
     #[Scope]
     protected function pemblokir(Builder $query): void
@@ -139,10 +150,14 @@ class Rental extends Model
     }
 
     /**
-     * Change status through the only allowed path and append a history row.
+     * Satu-satunya jalur sah untuk mengubah status rental.
+     *
+     * Method ini memvalidasi transisi, mengunci baris rental, menulis satu baris
+     * booking_history, dan menyesuaikan status mobil untuk transisi Berjalan/Selesai.
      */
     public function transitionTo(RentalStatus $status, ?Account $changedBy = null, ?string $note = null): void
     {
+        // Daftar transisi yang diizinkan. Status Selesai/Dibatalkan bersifat final.
         $allowed = match ($this->status) {
             RentalStatus::MenungguPembayaran => [RentalStatus::MenungguVerifikasi, RentalStatus::PembayaranBerhasil, RentalStatus::Dibatalkan],
             RentalStatus::MenungguVerifikasi => [RentalStatus::PembayaranBerhasil, RentalStatus::Dibatalkan],
@@ -161,6 +176,8 @@ class Rental extends Model
 
         DB::transaction(function () use ($status, $changedBy, $note): void {
             $rental = self::whereKey($this->rental_id)->lockForUpdate()->firstOrFail();
+
+            // sequence_no harus unik per rental dan terus bertambah sebagai urutan audit.
             $sequenceNo = (int) $rental->bookingHistories()->max('sequence_no') + 1;
 
             $rental->status = $status;
@@ -174,16 +191,19 @@ class Rental extends Model
                 'changed_at' => now(),
             ]);
 
+            // Sisi efek status mobil: hanya Berjalan/Selesai yang mengubah status mobil.
             if ($status === RentalStatus::Berjalan) {
                 Car::whereKey($rental->car_id)->update(['status' => CarStatus::Disewa->value]);
             }
 
             if ($status === RentalStatus::Selesai) {
+                // Jangan menimpa Perbaikan/Nonaktif yang mungkin diubah admin saat sewa berlangsung.
                 Car::whereKey($rental->car_id)
                     ->where('status', CarStatus::Disewa->value)
                     ->update(['status' => CarStatus::Tersedia->value]);
             }
 
+            // Sinkronkan objek di memori agar pemanggil langsung melihat status baru.
             $this->status = $status;
         });
     }

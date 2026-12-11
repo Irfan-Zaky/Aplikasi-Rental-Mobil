@@ -2,6 +2,13 @@
 
 namespace App\Enums;
 
+/**
+ * Status pesanan sewa (kolom rental.status).
+ *
+ * Alur utama: Menunggu Pembayaran -> (Menunggu Verifikasi untuk QRIS) ->
+ * Pembayaran Berhasil -> Berjalan -> Terlambat/Selesai, dengan Dibatalkan
+ * sebagai jalur keluar sebelum sewa berjalan.
+ */
 enum RentalStatus: string
 {
     case MenungguPembayaran = 'Menunggu Pembayaran';

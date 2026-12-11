@@ -838,6 +838,30 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             ->assertSee('Pembayaran dikonfirmasi admin');
     }
 
+    public function test_waktu_riwayat_status_ditampilkan_dalam_wib(): void
+    {
+        $rental = Rental::factory()->create([
+            'account_id' => $this->customer->account_id,
+            'status' => RentalStatus::Berjalan,
+        ]);
+
+        BookingHistory::factory()->for($rental, 'rental')->create([
+            'sequence_no' => 1,
+            'status' => RentalStatus::MenungguPembayaran,
+            'changed_at' => '2026-12-11 15:06:44',
+            'note' => 'Pesanan dibuat melalui aplikasi',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.riwayat-transaksi.show', $rental))
+            ->assertOk()
+            ->assertSee('11 Dec 2026 · 22.06 WIB');
+
+        $this->get(route('admin.transaksi.show', $rental))
+            ->assertOk()
+            ->assertSee('11 Dec 2026 · 22.06 WIB');
+    }
+
     public function test_customer_detail_menampilkan_metode_dan_tautan_pembayaran_sebelum_konfirmasi(): void
     {
         $rental = Rental::factory()->create([

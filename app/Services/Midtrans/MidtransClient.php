@@ -8,9 +8,17 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/**
+ * Klien tipis untuk Midtrans Core API.
+ *
+ * `payment_type = gopay` dipakai karena responsnya menyediakan URL gambar QR
+ * yang bisa langsung ditampilkan ke customer.
+ */
 final class MidtransClient
 {
     /**
+     * Membuat transaksi QRIS di Midtrans dan mengembalikan respons charge.
+     *
      * @param  array<string, mixed>  $customerDetails
      * @param  list<array<string, mixed>>  $itemDetails
      * @return array<string, mixed>
@@ -23,6 +31,7 @@ final class MidtransClient
         array $itemDetails,
     ): array {
         $payload = [
+            // "gopay" di Core API menghasilkan QR yang bisa dipindai aplikasi pembayaran.
             'payment_type' => 'gopay',
             'transaction_details' => [
                 'order_id' => $orderId,
@@ -31,6 +40,7 @@ final class MidtransClient
             'customer_details' => $customerDetails,
             'item_details' => $itemDetails,
             'gopay' => ['enable_callback' => false],
+            // Midtrans yang menghitung sendiri waktu kedaluwarsa QR.
             'custom_expiry' => [
                 'order_time' => now('Asia/Jakarta')->format('Y-m-d H:i:s O'),
                 'expiry_duration' => $expiryMinutes,
@@ -56,6 +66,10 @@ final class MidtransClient
     }
 
     /**
+     * Mengambil status transaksi langsung dari Midtrans (Get Status).
+     *
+     * Hasil method ini yang dipakai sebagai sumber akhir, bukan isi notifikasi.
+     *
      * @return array<string, mixed>
      */
     public function status(string $orderId): array
@@ -86,6 +100,7 @@ final class MidtransClient
     private function http(): PendingRequest
     {
         return Http::baseUrl((string) config('midtrans.base_url'))
+            // Server Key dipakai sebagai Basic Auth username, password kosong.
             ->withBasicAuth((string) config('midtrans.server_key'), '')
             ->acceptJson()
             ->asJson()

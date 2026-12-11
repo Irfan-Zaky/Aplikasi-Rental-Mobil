@@ -218,7 +218,7 @@
                                 </div>
                                 <div>
                                     <p class="text-primary small mb-1 fw-semibold" style="font-size: 12px;">
-                                        {{ $history->changed_at?->format('d M Y · H.i') }} WIB
+                                        {{ $history->changedAtWib()?->format('d M Y · H.i') }} WIB
                                     </p>
                                     <small class="text-muted" style="font-size: 11px;">{{ $history->note ?: 'Perubahan status' }}</small>
                                 </div>

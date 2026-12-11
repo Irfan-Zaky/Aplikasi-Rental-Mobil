@@ -13,6 +13,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * Mobil yang disewakan.
+ *
+ * Model ini menyimpan dua aturan query penting:
+ * - tampilDiKatalog(): mobil mana yang boleh muncul di katalog.
+ * - tersediaUntuk(): mobil mana yang bebas dipesan pada rentang tanggal.
+ *
+ * `status` adalah kondisi operasional saat ini, sedangkan ketersediaan tanggal
+ * ditentukan oleh rental lain yang beririsan (lihat Rental::pemblokir()).
+ */
 class Car extends Model
 {
     /** @use HasFactory<CarFactory> */
@@ -46,6 +56,12 @@ class Car extends Model
         ];
     }
 
+    /**
+     * Mobil yang boleh muncul di katalog.
+     *
+     * Mobil Nonaktif disembunyikan. Namun mobil yang baru dijadwalkan nonaktif
+     * (nonaktif_at di masa depan) masih tampil sampai tanggal efektifnya tiba.
+     */
     #[Scope]
     protected function tampilDiKatalog(Builder $query): void
     {
@@ -58,16 +74,21 @@ class Car extends Model
 
     /**
      * Mobil yang dapat dipesan untuk rentang tanggal tertentu (aturan 3.1).
+     *
+     * Tiga syarat: status bukan Perbaikan/Nonaktif, jadwal nonaktif tidak masuk
+     * rentang, dan tidak ada rental pemblokir yang tanggalnya beririsan.
      */
     #[Scope]
     protected function tersediaUntuk(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void
     {
         $query->whereNotIn('status', [CarStatus::Perbaikan->value, CarStatus::Nonaktif->value])
             ->where(function (Builder $query) use ($selesai): void {
+                // nonaktif_at harus benar-benar setelah tanggal sewa selesai.
                 $query->whereNull('nonaktif_at')
                     ->orWhere('nonaktif_at', '>', $selesai);
             })
             ->whereDoesntHave('rentals', function (Builder $query) use ($mulai, $selesai): void {
+                // Beririsan = ada rental lain yang menempati tanggal yang sama.
                 $query->beririsan($mulai, $selesai)->pemblokir();
             });
     }

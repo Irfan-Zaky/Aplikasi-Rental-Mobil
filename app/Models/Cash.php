@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Detail pembayaran Tunai. `payment_code` (TNI-XXXX-XXXX) adalah kode bantu
+ * yang ditunjukkan customer ke admin di garasi, bukan validasi pembayaran.
+ */
 class Cash extends Model
 {
     /** @use HasFactory<CashFactory> */

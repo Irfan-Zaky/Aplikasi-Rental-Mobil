@@ -10,6 +10,13 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Throwable;
 
+/**
+ * Menampilkan katalog mobil beserta filter tanggal, merek, jenis, dan harga.
+ *
+ * Catatan penting: mobil yang sudah terbooking TIDAK dihapus dari hasil query.
+ * Controller hanya mengirim daftar `carIdsTerboking`; Blade yang memberi badge
+ * "Disewa" dan menonaktifkan tombol pilih untuk mobil tersebut.
+ */
 class KatalogController extends Controller
 {
     public function index(Request $request): View
@@ -24,6 +31,8 @@ class KatalogController extends Controller
             $request->string('tanggal_selesai')->trim()->toString(),
         );
 
+        // Filter teks dan harga hanya mempersempit daftar mobil.
+        // Filter tanggal TIDAK menghapus mobil; hasilnya dipakai untuk badge di view.
         $carsQuery = Car::query()->tampilDiKatalog();
 
         $cars = $carsQuery
@@ -48,10 +57,13 @@ class KatalogController extends Controller
             ->latest()
             ->get();
 
+        // Hanya mencari ID mobil yang tanggalnya bentrok, bukan membuang baris mobilnya.
+        // Dengan begitu card tetap tampil dan bisa diberi keterangan "Disewa".
         $carIdsTerboking = $rentangTanggal !== null
             ? $this->carIdsTerboking($cars->pluck('car_id')->all(), $rentangTanggal[0], $rentangTanggal[1])
             : [];
 
+        // Daftar merek dan jenis untuk mengisi dropdown filter.
         $daftarMerk = Car::query()
             ->tampilDiKatalog()
             ->whereNotNull('merk')
@@ -99,6 +111,11 @@ class KatalogController extends Controller
     }
 
     /**
+     * Mengembalikan ID mobil yang punya rental pemblokir pada rentang tanggal.
+     *
+     * Rental dianggap memblokir bila statusnya Menunggu Verifikasi, Pembayaran
+     * Berhasil, Berjalan, Terlambat, atau Menunggu Pembayaran yang belum kedaluwarsa.
+     *
      * @param  list<int>  $carIds
      * @return list<int>
      */
@@ -120,6 +137,11 @@ class KatalogController extends Controller
     }
 
     /**
+     * Mengubah dua string tanggal menjadi pasangan Carbon [mulai, selesai].
+     *
+     * Mengembalikan null bila filter tidak lengkap/tidak valid, sehingga filter
+     * tanggal dianggap tidak aktif (bukan menampilkan halaman error).
+     *
      * @return array{0: Carbon, 1: Carbon}|null
      */
     private function rentangTanggal(string $mulai, string $selesai): ?array
@@ -129,12 +151,14 @@ class KatalogController extends Controller
         }
 
         try {
+            // Tanda "!" mereset waktu ke 00:00:00 agar parser tidak memakai jam sekarang.
             $start = Carbon::createFromFormat('!Y-m-d', $mulai)->startOfDay();
             $end = Carbon::createFromFormat('!Y-m-d', $selesai)->endOfDay();
         } catch (Throwable) {
             return null;
         }
 
+        // Tanggal masa lalu atau rentang terbalik diabaikan.
         if ($start->isBefore(today()) || $end->lessThan($start)) {
             return null;
         }

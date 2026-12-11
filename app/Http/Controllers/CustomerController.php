@@ -12,15 +12,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
+/**
+ * Beranda customer: ringkasan jumlah pesanan dan pesanan terakhir.
+ */
 class CustomerController extends Controller
 {
     /**
-     * Display the customer dashboard.
+     * Menampilkan dashboard customer.
      */
     public function beranda(Request $request): View
     {
         $user = $request->user();
 
+        // Hitungan dipisah per kelompok status agar kartu ringkasan mudah dibaca.
         $jumlahAktif = $user->rentals()
             ->whereIn('status', [RentalStatus::PembayaranBerhasil, RentalStatus::Berjalan, RentalStatus::Terlambat])
             ->count();
@@ -59,7 +63,9 @@ class CustomerController extends Controller
     }
 
     /**
-     * Display the customer's own rental history.
+     * Menampilkan riwayat rental milik customer yang login.
+     *
+     * Customer hanya melihat rental dengan account_id miliknya.
      */
     public function riwayat(Request $request): View
     {
@@ -113,7 +119,10 @@ class CustomerController extends Controller
     }
 
     /**
-     * Display single order detail for customer.
+     * Menampilkan detail satu pesanan milik customer.
+     *
+     * Kode booking dan invoice sengaja menampilkan "Menunggu konfirmasi
+     * pembayaran" selama admin belum mengonfirmasi pembayaran.
      */
     public function detailPesanan(Request $request): View
     {
@@ -124,6 +133,7 @@ class CustomerController extends Controller
             ->with(['mobil.fotoUtama', 'addOn', 'payments.qris', 'payments.cash'])
             ->findOrFail($id);
 
+        // Tahap visual: 1 = menunggu pembayaran/verifikasi, 2 = aktif, 3 = selesai.
         $tahap = match ($rental->status) {
             RentalStatus::MenungguPembayaran,
             RentalStatus::MenungguVerifikasi => 1,

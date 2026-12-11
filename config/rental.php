@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // Tarif biaya sopir per hari dan batas waktu pembayaran.
+    // Semua nilai bisa diubah lewat .env tanpa mengubah kode.
     'driver_fee_per_day' => (int) env('RENTAL_DRIVER_FEE_PER_DAY', 75000),
     'contact_phone' => env('RENTAL_CONTACT_PHONE', '081234567890'),
     'pending_ttl_minutes' => (int) env('RENTAL_PENDING_TTL_MINUTES', 30),

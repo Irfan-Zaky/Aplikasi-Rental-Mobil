@@ -30,8 +30,17 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
+/**
+ * Mengatur seluruh alur pemesanan customer, dari detail mobil sampai pembayaran.
+ *
+ * Prinsip utama:
+ * - Harga dan total selalu dihitung server, bukan dari input form.
+ * - Sebelum ringkasan, data hanya ada di session draft.
+ * - Pembuatan rental dan payment dibungkus transaksi + lock agar tidak dobel.
+ */
 class PemesananController extends Controller
 {
+    // Kunci session tempat draft pemesanan disimpan sebelum masuk database.
     private const DRAFT_KEY = 'pemesanan_draft';
 
     public function __construct(
@@ -40,10 +49,13 @@ class PemesananController extends Controller
     ) {}
 
     /**
-     * Display the selected car detail (F002).
+     * Menampilkan detail mobil yang dipilih customer (F002).
+     *
+     * Mobil Nonaktif atau yang sudah di-soft-delete tidak ditemukan (404).
      */
     public function detailCar(Request $request, Car $mobil): View
     {
+        // Query ulang dengan scope katalog agar mobil nonaktif tidak bisa dibuka lewat URL langsung.
         $mobil = Car::tampilDiKatalog()->findOrFail($mobil->car_id);
         $mobil->load(['fotos', 'fotoUtama']);
 
@@ -58,6 +70,12 @@ class PemesananController extends Controller
         ]);
     }
 
+    /**
+     * Menentukan apakah tombol "Pilih Car" di halaman detail bisa dipakai.
+     *
+     * Tanggal yang kosong/tidak valid sengaja dianggap boleh; validasi tanggal
+     * yang sebenarnya dilakukan di langkah pilih tanggal dan cek ketersediaan.
+     */
     private function mobilDapatDipesan(Car $mobil, string $mulai, string $selesai): bool
     {
         if ($mobil->status === CarStatus::Perbaikan->value) {
@@ -83,12 +101,16 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the date picker (C-07).
+     * Menampilkan halaman pilih tanggal (C-07).
+     *
+     * Halaman ini belum menyimpan rental ke database; hanya menghitung durasi
+     * dan estimasi biaya dari tanggal yang dikirim lewat query string.
      */
     public function pilihTanggal(Request $request): View
     {
         $mobil = Car::tampilDiKatalog()->findOrFail($request->integer('id'));
 
+        // Kalau customer berganti mobil, draft lama dibuang agar data tidak tercampur.
         if ($this->draft('car_id') !== $mobil->car_id) {
             $this->resetDraft(['car_id' => $mobil->car_id]);
         }
@@ -116,7 +138,11 @@ class PemesananController extends Controller
     }
 
     /**
-     * Check availability and keep the booking draft (C-08).
+     * Memvalidasi tanggal, mengecek ketersediaan, lalu menyimpan draft (C-08).
+     *
+     * Kalau mobil tidak tersedia, customer dikembalikan ke halaman pilih tanggal
+     * dengan modal penjelasan. Kalau tersedia, data tanggal disimpan di session,
+     * belum di tabel rental.
      */
     public function ketersediaanCar(Request $request): View|RedirectResponse
     {
@@ -131,6 +157,7 @@ class PemesananController extends Controller
         $end = Carbon::parse($validated['tanggal-selesai'])->endOfDay();
         $durasi = $this->hitungDurasi($start, $end);
 
+        // Pengecekan ulang di server, bukan hanya mengandalkan badge di katalog.
         if (! $this->mobilTersedia($mobil, $start, $end)) {
             return redirect()->route('customer.pilih-tanggal', [
                 'id' => $mobil->car_id,
@@ -162,7 +189,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the terms and conditions (C-09).
+     * Menampilkan syarat dan ketentuan (C-09).
+     *
+     * Hanya bisa dibuka bila draft sudah punya mobil; kalau tidak, kembali ke katalog.
      */
     public function syarat(): View|RedirectResponse
     {
@@ -174,7 +203,7 @@ class PemesananController extends Controller
     }
 
     /**
-     * Record acceptance of the terms (C-09).
+     * Mencatat persetujuan syarat ke draft (C-09).
      */
     public function syaratStore(Request $request): RedirectResponse
     {
@@ -186,7 +215,7 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the service choice (C-10).
+     * Menampilkan pilihan layanan: dengan sopir atau lepas kunci (C-10).
      */
     public function pilihanLayanan(): View
     {
@@ -194,7 +223,7 @@ class PemesananController extends Controller
     }
 
     /**
-     * Record the service choice (C-10).
+     * Menyimpan pilihan layanan ke draft lalu mengarahkan ke form detailnya (C-10).
      */
     public function pilihanLayananStore(Request $request): RedirectResponse
     {
@@ -212,7 +241,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the driver service detail (C-11).
+     * Menampilkan form detail layanan dengan sopir (C-11).
+     *
+     * Kalau draft bukan "dengan sopir", customer dikembalikan ke pilihan layanan.
      */
     public function detailLayananSopir(): View|RedirectResponse
     {
@@ -224,7 +255,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the self-drive service detail (C-11).
+     * Menampilkan form detail layanan lepas kunci (C-11).
+     *
+     * Kalau draft bukan "lepas kunci", customer dikembalikan ke pilihan layanan.
      */
     public function detailLayananLepasKunci(): View|RedirectResponse
     {
@@ -236,7 +269,10 @@ class PemesananController extends Controller
     }
 
     /**
-     * Record the service detail and calculated total (C-11).
+     * Menyimpan detail layanan dan menghitung total dari server (C-11).
+     *
+     * Biaya sopir = tarif config x durasi. Total tidak pernah diambil dari input
+     * customer, sehingga nominal tidak bisa dimanipulasi lewat form.
      */
     public function detailLayananStore(DetailLayananRequest $request): RedirectResponse
     {
@@ -254,6 +290,8 @@ class PemesananController extends Controller
             $pickupPoint = $validated['alamat_penjemputan'];
         }
 
+        // Dengan sopir: alamat penjemputan wajib, tanpa metode serah terima.
+        // Lepas kunci: bisa diantar (alamat wajib) atau diambil di garasi.
         $driverFee = $selfDriver ? 0 : (int) config('rental.driver_fee_per_day') * (int) $this->draft('duration');
         $subtotal = (int) $this->draft('subtotal');
 
@@ -269,7 +307,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the personal data form (C-12).
+     * Menampilkan form data diri dan unggah dokumen (C-12).
+     *
+     * Nilai awal diambil dari draft bila sudah pernah diisi, atau dari profil akun.
      */
     public function dataDiri(Request $request): View|RedirectResponse
     {
@@ -290,7 +330,10 @@ class PemesananController extends Controller
     }
 
     /**
-     * Store the personal data and private documents in the draft (C-12).
+     * Menyimpan data diri dan dokumen privat ke draft (C-12).
+     *
+     * NIK dienkripsi di session, foto disimpan di disk local (tidak publik),
+     * dan file draft lama dihapus lebih dulu agar tidak menumpuk.
      */
     public function dataDiriStore(DataDiriRequest $request): RedirectResponse
     {
@@ -300,6 +343,7 @@ class PemesananController extends Controller
 
         $draftCustomer = $this->draft('customer', []);
 
+        // Hapus file lama dari draft sebelumnya supaya tidak ada file yatim di disk.
         foreach (['ktp', 'sim', 'selfie'] as $jenis) {
             $kunci = match ($jenis) {
                 'ktp' => 'foto_ktp',
@@ -329,7 +373,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Stream a verification document from the current booking draft (C-12).
+     * Menampilkan dokumen verifikasi dari draft saat customer masih mengisi form (C-12).
+     *
+     * File dibaca dari disk private dan di-stream, jadi tidak bisa diakses lewat URL publik.
      */
     public function dokumenDraft(string $jenis): BinaryFileResponse
     {
@@ -354,7 +400,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the booking summary (C-13).
+     * Menampilkan ringkasan pemesanan sebelum customer konfirmasi (C-13).
+     *
+     * Kalau draft belum lengkap, customer dikembalikan ke katalog.
      */
     public function ringkasan(Request $request): View|RedirectResponse
     {
@@ -370,7 +418,11 @@ class PemesananController extends Controller
     }
 
     /**
-     * Create the rental atomically from the draft (C-13).
+     * Membuat rental + add_on + booking_history secara atomik dari draft (C-13).
+     *
+     * Ini titik pertama yang menulis ke database. Semua harga diambil dari draft
+     * yang dihitung server, bukan dari input form. Kode booking dan invoice
+     * sengaja belum dibuat; keduanya terbit saat admin mengonfirmasi pembayaran.
      */
     public function ringkasanStore(Request $request): RedirectResponse
     {
@@ -379,15 +431,19 @@ class PemesananController extends Controller
         }
 
         $draft = $this->draft();
+
+        // Transaksi + lock mencegah dua customer memesan mobil yang sama pada saat bersamaan.
         $rental = DB::transaction(function () use ($draft, $request): Rental {
             $mobil = Car::whereKey($draft['car_id'])->lockForUpdate()->firstOrFail();
             $start = Carbon::parse($draft['start_date']);
             $end = Carbon::parse($draft['end_date']);
 
+            // Cek ulang di dalam transaksi, setelah baris mobil terkunci.
             if (! $this->mobilTersedia($mobil, $start, $end)) {
                 abort(409, 'Car tidak tersedia pada tanggal yang dipilih.');
             }
 
+            // Snapshot harga disimpan agar riwayat tidak berubah bila tarif mobil berubah.
             $rental = Rental::create([
                 'trx_code' => $this->kodeTransaksi(),
                 'account_id' => $request->user()->account_id,
@@ -418,6 +474,7 @@ class PemesananController extends Controller
                 'driver_fee' => $draft['driver_fee'],
             ]);
 
+            // History pertama: pesanan dibuat dan masih menunggu pembayaran.
             $rental->bookingHistories()->create([
                 'sequence_no' => 1,
                 'status' => RentalStatus::MenungguPembayaran,
@@ -429,6 +486,7 @@ class PemesananController extends Controller
             return $rental;
         });
 
+        // Draft tidak diperlukan lagi setelah rental tersimpan.
         session()->forget(self::DRAFT_KEY);
         session(['pemesanan_terakhir' => $rental->rental_id]);
 
@@ -436,7 +494,10 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the payment method screen (C-14).
+     * Menampilkan pilihan metode pembayaran QRIS atau Tunai (C-14).
+     *
+     * Halaman ini belum membuat payment. Payment dibuat saat customer membuka
+     * halaman QRIS atau Tunai.
      */
     public function pilihanPembayaran(): View|RedirectResponse
     {
@@ -449,6 +510,7 @@ class PemesananController extends Controller
             return redirect()->route('customer.katalog');
         }
 
+        // Bisa saja batas waktu lewat saat customer masih di halaman ini.
         $this->paymentExpiry->batalkanJikaKedaluwarsa($rental);
         $rental->refresh();
 
@@ -465,7 +527,7 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the QRIS payment screen, creating or reusing its payment (C-15).
+     * Menampilkan halaman QRIS, membuat payment bila belum ada (C-15).
      */
     public function pembayaranQris(Request $request): View|RedirectResponse
     {
@@ -473,12 +535,17 @@ class PemesananController extends Controller
     }
 
     /**
-     * Return the current payment status for the customer's polled screen (C-15/C-16).
+     * Mengembalikan status pembayaran untuk polling halaman customer (C-15/C-16).
+     *
+     * Endpoint ini hanya membaca status. Perubahan status tetap dilakukan oleh
+     * webhook, scheduler, atau admin; satu-satunya aksi di sini adalah membatalkan
+     * rental yang payment-nya sudah kedaluwarsa.
      */
     public function statusPembayaran(Request $request): JsonResponse
     {
         $rentalId = $request->integer('id') ?: session('pemesanan_terakhir');
 
+        // Batasi ke rental milik customer yang login agar tidak bisa melihat rental orang lain.
         $rental = $request->user()->rentals()->find($rentalId);
 
         if (! $rental) {
@@ -506,6 +573,7 @@ class PemesananController extends Controller
 
         return response()->json([
             'status' => $payment->status->value,
+            // "paid" berarti uang sudah diterima gateway; secara bisnis masih menunggu admin.
             'paid' => in_array($payment->status, [PaymentStatus::MenungguKonfirmasi, PaymentStatus::Berhasil], true),
             'expired' => $kedaluwarsa,
             'expires_at' => $payment->expires_at?->toIso8601String(),
@@ -514,13 +582,17 @@ class PemesananController extends Controller
     }
 
     /**
-     * Display the cash payment screen, creating or reusing its payment (C-16).
+     * Menampilkan halaman Tunai, membuat payment bila belum ada (C-16).
      */
     public function pembayaranTunai(Request $request): View|RedirectResponse
     {
         return $this->tampilkanPembayaran(PaymentMethod::Tunai, $request);
     }
 
+    /**
+     * Logika bersama halaman QRIS dan Tunai: cek status, cegah payment ganda,
+     * lalu buat payment bila memang belum ada.
+     */
     private function tampilkanPembayaran(PaymentMethod $metode, Request $request): View|RedirectResponse
     {
         $rentalId = $request->integer('id') ?: session('pemesanan_terakhir');
@@ -530,6 +602,8 @@ class PemesananController extends Controller
             ->where('account_id', auth()->id())
             ->find($rentalId);
 
+        // QRIS masih boleh dibuka saat Menunggu Verifikasi (mis. customer me-refresh
+        // halaman setelah membayar). Tunai hanya boleh saat Menunggu Pembayaran.
         $statusDiperbolehkan = $metode === PaymentMethod::QRIS
             ? [RentalStatus::MenungguPembayaran, RentalStatus::MenungguVerifikasi]
             : [RentalStatus::MenungguPembayaran];
@@ -542,9 +616,12 @@ class PemesananController extends Controller
             session(['pemesanan_terakhir' => $rental->rental_id]);
         }
 
+        // Satu rental hanya boleh punya satu payment Sewa aktif. Kalau sudah ada,
+        // payment itu dipakai ulang agar tidak membuat QR/kode tunai ganda.
         $payment = $rental->payments->first(fn (Payment $item): bool => $item->type === PaymentType::Sewa
             && in_array($item->status, [PaymentStatus::MenungguPembayaran, PaymentStatus::MenungguKonfirmasi], true));
 
+        // Kalau customer pindah halaman metode, arahkan ke metode payment yang sudah dibuat.
         if ($payment && $payment->method !== $metode) {
             return redirect()->route(
                 $payment->method === PaymentMethod::QRIS
@@ -553,6 +630,7 @@ class PemesananController extends Controller
             );
         }
 
+        // Batas waktu lewat: batalkan rental sebelum customer melihat halaman pembayaran.
         if ($payment && $this->paymentExpiry->paymentSudahKedaluwarsa($payment)) {
             $this->paymentExpiry->batalkanJikaKedaluwarsa($rental);
             $rental->refresh();
@@ -567,6 +645,7 @@ class PemesananController extends Controller
             return redirect()->route('customer.katalog');
         }
 
+        // QRIS memanggil Midtrans, jadi kegagalan API ditangkap agar customer bisa mencoba lagi.
         if ($payment === null && $metode === PaymentMethod::QRIS) {
             try {
                 $payment = $this->buatPaymentSewa($rental, $metode);
@@ -576,6 +655,7 @@ class PemesananController extends Controller
             }
         }
 
+        // Tunai belum punya payment, atau QRIS lolos pengecekan di atas.
         $payment ??= $this->buatPaymentSewa($rental, $metode);
         $totalBiaya = $this->rupiah($rental->total_rental);
         $sisaWaktu = $this->formatSisaWaktu($payment->expires_at);
@@ -605,9 +685,17 @@ class PemesananController extends Controller
         ]);
     }
 
+    /**
+     * Membuat payment Sewa beserta detail QRIS/Tunai dalam satu transaksi.
+     *
+     * Nominal selalu `total_rental` dari database. `rental.expires_at` disamakan
+     * dengan `payment.expires_at` supaya pemblokir tanggal dan auto-cancel
+     * memakai batas waktu yang sama.
+     */
     private function buatPaymentSewa(Rental $rental, PaymentMethod $metode): Payment
     {
         return DB::transaction(function () use ($rental, $metode): Payment {
+            // Kunci rental agar dua request bersamaan tidak membuat dua payment aktif.
             $rentalTerkunci = Rental::whereKey($rental->rental_id)->lockForUpdate()->firstOrFail();
 
             $aktif = $rentalTerkunci->payments()
@@ -632,6 +720,7 @@ class PemesananController extends Controller
             ]);
 
             if ($metode === PaymentMethod::QRIS) {
+                // qr_ref harus unik per percobaan charge; dipakai Midtrans sebagai order_id.
                 $qrRef = sprintf(
                     '%s-%d-%s',
                     $rentalTerkunci->trx_code,
@@ -675,16 +764,19 @@ class PemesananController extends Controller
                 $qrUrl = collect($response['actions'] ?? [])
                     ->firstWhere('name', 'generate-qr-code')['url'] ?? null;
 
+                // Tanpa URL QR, payment QRIS tidak bisa ditampilkan ke customer.
                 if (! filled($qrUrl)) {
                     throw new RuntimeException('URL QR Midtrans tidak ditemukan.');
                 }
 
+                // raw_payload menyimpan respons terakhir untuk audit/debug.
                 $payment->qris()->create([
                     'qr_ref' => $qrRef,
                     'qr_code' => $qrUrl,
                     'raw_payload' => $response,
                 ]);
             } else {
+                // Tunai tidak memanggil Midtrans; cukup kode unik untuk dicocokkan admin di garasi.
                 $payment->cash()->create(['payment_code' => $this->kodePembayaranTunai()]);
             }
 
@@ -692,6 +784,11 @@ class PemesananController extends Controller
         });
     }
 
+    /**
+     * Batas waktu pembayaran sesuai metode: QRIS 10 menit, Tunai 3 jam.
+     *
+     * `cash_ttl_minutes` dipakai lebih dulu bila diisi, misalnya untuk demo/testing.
+     */
     private function batasBayar(PaymentMethod $metode): Carbon
     {
         if ($metode === PaymentMethod::QRIS) {
@@ -737,7 +834,9 @@ class PemesananController extends Controller
     }
 
     /**
-     * @return array<string, mixed>
+     * Helper draft: membaca seluruh draft atau satu nilai dengan dot notation.
+     *
+     * Draft disimpan di session, bukan database, sampai customer menekan konfirmasi.
      */
     private function draft(?string $key = null, mixed $default = null): mixed
     {
@@ -751,6 +850,8 @@ class PemesananController extends Controller
     }
 
     /**
+     * Menggabungkan data baru ke draft tanpa menghapus isian langkah sebelumnya.
+     *
      * @param  array<string, mixed>  $data
      */
     private function simpanDraft(array $data): void
@@ -759,6 +860,8 @@ class PemesananController extends Controller
     }
 
     /**
+     * Mengganti seluruh draft, dipakai saat customer berpindah mobil.
+     *
      * @param  array<string, mixed>  $data
      */
     private function resetDraft(array $data): void
@@ -766,6 +869,9 @@ class PemesananController extends Controller
         session([self::DRAFT_KEY => $data]);
     }
 
+    /**
+     * Cek ketersediaan satu mobil lewat scope yang sama dengan katalog.
+     */
     private function mobilTersedia(Car $mobil, Carbon $start, Carbon $end): bool
     {
         return Car::query()
@@ -774,6 +880,9 @@ class PemesananController extends Controller
             ->exists();
     }
 
+    /**
+     * Memastikan draft sudah berisi semua data wajib sebelum membuat rental.
+     */
     private function draftLengkap(): bool
     {
         return $this->draft('car_id') !== null
@@ -786,6 +895,8 @@ class PemesananController extends Controller
     }
 
     /**
+     * Menyusun data tampilan ringkasan dari draft (belum ada rental di database).
+     *
      * @return array<string, mixed>
      */
     private function ringkasanData(): array
@@ -811,6 +922,8 @@ class PemesananController extends Controller
     }
 
     /**
+     * Menyusun data tampilan ringkasan dari rental yang sudah tersimpan.
+     *
      * @return array<string, mixed>
      */
     private function ringkasanDariRental(Rental $rental): array
@@ -837,12 +950,17 @@ class PemesananController extends Controller
 
     /**
      * Jumlah hari kalender inklusif, tanpa pecahan dari waktu end_of_day.
+     *
+     * Contoh: 20 Desember sampai 22 Desember dihitung 3 hari.
      */
     private function hitungDurasi(Carbon $start, Carbon $end): int
     {
         return (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
     }
 
+    /**
+     * Membuat kode transaksi TRX-000001 yang unik.
+     */
     private function kodeTransaksi(): string
     {
         do {
@@ -853,7 +971,7 @@ class PemesananController extends Controller
     }
 
     /**
-     * Unique TNI-XXXX-XXXX code whose eight characters mix letters and digits.
+     * Membuat kode Tunai unik TNI-XXXX-XXXX yang selalu campuran huruf dan angka.
      */
     private function kodePembayaranTunai(): string
     {

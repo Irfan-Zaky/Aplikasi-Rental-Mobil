@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\DB;
 
 #[Signature('mobils:deactivate-scheduled')]
 #[Description('Menonaktifkan mobil yang tanggal nonaktif terjadwalnya sudah tiba.')]
+/**
+ * Menonaktifkan mobil yang jadwal nonaktifnya sudah tiba.
+ *
+ * Kalau masih ada rental pemblokir, tanggal efektif dimundurkan lewat
+ * CarDeactivationService agar mobil tidak hilang di tengah masa sewa.
+ */
 class DeactivateScheduledCarsCommand extends Command
 {
     public function __construct(private readonly CarDeactivationService $deactivationService)
@@ -21,7 +27,7 @@ class DeactivateScheduledCarsCommand extends Command
     }
 
     /**
-     * Execute the console command.
+     * Menjalankan command.
      */
     public function handle(): int
     {
@@ -37,6 +43,7 @@ class DeactivateScheduledCarsCommand extends Command
                     DB::transaction(function () use ($mobil, $now, &$dinonaktifkan): void {
                         $mobilTerkunci = Car::whereKey($mobil->car_id)->lockForUpdate()->first();
 
+                        // Bisa saja mobil sudah diubah admin sebelum command ini jalan.
                         if (
                             $mobilTerkunci === null
                             || $mobilTerkunci->status === CarStatus::Nonaktif->value
@@ -50,6 +57,7 @@ class DeactivateScheduledCarsCommand extends Command
                             $mobilTerkunci->nonaktif_at,
                         );
 
+                        // Masih ada rental pemblokir: tunda jadwal nonaktif.
                         if ($tanggalEfektif->greaterThan($now)) {
                             $mobilTerkunci->update(['nonaktif_at' => $tanggalEfektif]);
 

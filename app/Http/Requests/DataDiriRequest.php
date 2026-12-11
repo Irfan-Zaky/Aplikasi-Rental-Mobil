@@ -5,10 +5,16 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Validasi form data diri + dokumen verifikasi (C-12).
+ *
+ * Gambar dibatasi 2 MB dan hanya jpg/jpeg/png/webp. Penyimpanan file dilakukan
+ * di controller ke disk private, bukan di form request.
+ */
 class DataDiriRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Hanya customer yang sudah login yang boleh mengirim form ini.
      */
     public function authorize(): bool
     {
@@ -16,7 +22,7 @@ class DataDiriRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Aturan validasi data diri dan dokumen.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -26,6 +32,7 @@ class DataDiriRequest extends FormRequest
             'nama_lengkap' => ['required', 'string', 'max:100'],
             'nomor_hp' => ['required', 'string', 'max:15'],
             'nik' => ['required', 'digits:16'],
+            // max:2048 pada file dihitung dalam kilobyte.
             'foto_ktp' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'foto_sim' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'swafoto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

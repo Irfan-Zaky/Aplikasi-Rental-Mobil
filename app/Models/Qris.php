@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Detail pembayaran QRIS: referensi order Midtrans dan URL gambar QR.
+ *
+ * `qr_ref` dipakai sebagai order_id saat charge dan sebagai kunci idempotensi
+ * ketika webhook Midtrans datang berulang.
+ */
 class Qris extends Model
 {
     /** @use HasFactory<QrisFactory> */

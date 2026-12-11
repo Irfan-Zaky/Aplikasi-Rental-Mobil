@@ -19,14 +19,22 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
+/**
+ * Area admin: dashboard, verifikasi pembayaran, serah terima, penyelesaian,
+ * pembatalan, dan riwayat transaksi.
+ *
+ * Perubahan status rental di sini selalu lewat Rental::transitionTo() agar
+ * booking_history tercatat dan status mobil ikut menyesuaikan.
+ */
 class AdminController extends Controller
 {
+    // Catatan penanda bahwa serah terima sudah pernah dicatat pada booking_history.
     private const CATATAN_SERAH_TERIMA = 'Unit diserahkan ke customer';
 
     public function __construct(private LateFeeCalculator $lateFeeCalculator) {}
 
     /**
-     * Display the admin dashboard.
+     * Menampilkan dashboard admin beserta ringkasan dan daftar menunggu konfirmasi.
      */
     public function index(): View
     {
@@ -53,7 +61,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Display unfinished transactions with filters and search.
+     * Menampilkan transaksi yang belum selesai dengan filter dan pencarian.
      */
     public function transaksi(Request $request): View
     {
@@ -130,7 +138,10 @@ class AdminController extends Controller
     }
 
     /**
-     * Display detail for an unfinished transaction.
+     * Menampilkan detail satu transaksi yang belum selesai.
+     *
+     * Tombol aksi dihitung di sini agar view hanya menampilkan aksi yang sah
+     * untuk status rental/payment saat ini.
      */
     public function showTransaksi(Rental $rental): View
     {
@@ -176,8 +187,11 @@ class AdminController extends Controller
             'transaksi' => $transaksiObj,
             'rental' => $rental,
             'bisaDikonfirmasi' => $bisaDikonfirmasi,
+            // Serah terima hanya boleh dicatat sekali dan setelah pembayaran berhasil.
             'bisaSerahTerima' => ! $sudahSerahTerima && $this->statusMengizinkanSerahTerima($rental->status),
+            // Penyelesaian hanya untuk sewa yang sudah berjalan/terlambat.
             'bisaDiselesaikan' => in_array($rental->status, [RentalStatus::Berjalan, RentalStatus::Terlambat], true),
+            // Pembatalan masih mungkin sebelum unit berjalan.
             'bisaDibatalkan' => in_array($rental->status, [
                 RentalStatus::MenungguPembayaran,
                 RentalStatus::MenungguVerifikasi,
@@ -192,7 +206,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Stream a private verification document for an admin (F006).
+     * Menampilkan dokumen verifikasi privat untuk admin (F006).
      */
     public function dokumen(Rental $rental, string $jenis): BinaryFileResponse
     {
@@ -213,13 +227,18 @@ class AdminController extends Controller
     }
 
     /**
-     * Confirm a payment and issue booking/invoice codes (F006).
+     * Mengonfirmasi pembayaran dan menerbitkan kode booking + invoice (F006).
+     *
+     * Untuk QRIS, payment sudah Menunggu Konfirmasi karena webhook.
+     * Untuk Tunai, payment masih Menunggu Pembayaran dan dikonfirmasi langsung.
+     * Semua langkah dibungkus transaksi agar status, kode, dan history konsisten.
      */
     public function konfirmasiPembayaran(Request $request, Rental $rental): RedirectResponse
     {
         $admin = $request->user();
 
         DB::transaction(function () use ($rental, $admin): void {
+            // Kunci rental lalu payment agar klik ganda tidak menerbitkan kode dua kali.
             $rentalTerkunci = Rental::whereKey($rental->rental_id)->lockForUpdate()->firstOrFail();
 
             $payment = $rentalTerkunci->payments()
@@ -228,6 +247,7 @@ class AdminController extends Controller
                 ->lockForUpdate()
                 ->first();
 
+            // Tolak bila status tidak memenuhi aturan QRIS/Tunai.
             abort_unless(
                 $this->bisaKonfirmasiPembayaran($rentalTerkunci->status, $payment),
                 409,
@@ -241,6 +261,7 @@ class AdminController extends Controller
                 'confirmed_at' => now(),
             ]);
 
+            // Kode booking dan invoice baru terbit di titik ini, bukan saat checkout.
             $rentalTerkunci->update([
                 'booking_code' => $this->kodeBooking(),
                 'invoice_number' => $this->nomorInvoice(),
@@ -258,7 +279,9 @@ class AdminController extends Controller
     }
 
     /**
-     * Record a unit handover without changing the rental or car status (F006).
+     * Mencatat serah terima unit tanpa mengubah status rental/mobil (F006).
+     *
+     * Perubahan ke Berjalan tetap dilakukan scheduler `rentals:tick` saat start_date tiba.
      */
     public function serahTerima(Request $request, Rental $rental): RedirectResponse
     {
@@ -306,7 +329,9 @@ class AdminController extends Controller
     }
 
     /**
-     * QRIS is confirmed after the webhook; cash is confirmed directly from Menunggu Pembayaran (F006).
+     * Aturan tombol konfirmasi:
+     * - QRIS: rental Menunggu Verifikasi + payment Menunggu Konfirmasi.
+     * - Tunai: rental Menunggu Pembayaran + payment Tunai yang belum kedaluwarsa.
      */
     private function bisaKonfirmasiPembayaran(RentalStatus $status, ?Payment $payment): bool
     {
@@ -325,12 +350,13 @@ class AdminController extends Controller
     }
 
     /**
-     * Complete a returned rental, recording a fine when the return is late (F008).
+     * Menyelesaikan sewa yang dikembalikan dan mencatat denda bila terlambat (F008).
      */
     public function selesaikan(Request $request, Rental $rental): RedirectResponse
     {
         $aturanValidasi = [];
 
+        // Validasi hanya berlaku untuk pengembalian yang sudah melewati end_date.
         if (now()->greaterThan($rental->end_date)) {
             $konfirmasiDikirim = $request->filled('konfirmasi');
             $tanpaDendaDikirim = $request->filled('tanpa_denda');
@@ -383,6 +409,7 @@ class AdminController extends Controller
             ]);
 
             if ($dendaDikonfirmasi) {
+                // Denda dicatat sebagai payment terpisah yang langsung Berhasil.
                 Payment::create([
                     'rental_id' => $rentalTerkunci->rental_id,
                     'type' => PaymentType::Denda,
@@ -408,7 +435,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Cancel a rental with a mandatory reason (F006).
+     * Membatalkan rental dengan alasan wajib (F006).
      */
     public function batalkan(Request $request, Rental $rental): RedirectResponse
     {
@@ -434,6 +461,7 @@ class AdminController extends Controller
                 'cancelled_at' => now(),
             ]);
 
+            // Payment yang belum Berhasil ikut ditutup sebagai Kadaluarsa.
             $rentalTerkunci->payments()
                 ->where('status', '!=', PaymentStatus::Berhasil)
                 ->update(['status' => PaymentStatus::Kadaluarsa]);
@@ -449,7 +477,8 @@ class AdminController extends Controller
     }
 
     /**
-     * Rental yang masih perlu tindakan admin: pembayaran sudah masuk atau Tunai menunggu input kode.
+     * Query "menunggu konfirmasi" menggabungkan dua kemungkinan:
+     * QRIS yang sudah settlement atau Tunai yang belum kedaluwarsa.
      */
     private function rentalMenungguKonfirmasi(): Builder
     {
@@ -477,6 +506,9 @@ class AdminController extends Controller
             });
     }
 
+    /**
+     * Membuat kode booking BK-XXXXXX yang unik.
+     */
     private function kodeBooking(): string
     {
         do {
@@ -486,6 +518,9 @@ class AdminController extends Controller
         return $kode;
     }
 
+    /**
+     * Membuat nomor invoice INV-YYYY-NNNN berurutan per tahun.
+     */
     private function nomorInvoice(): string
     {
         $prefix = 'INV-'.now()->year.'-';
@@ -500,7 +535,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Display completed and cancelled transaction history with dynamic filters.
+     * Menampilkan riwayat transaksi selesai/dibatalkan dengan filter dinamis.
      */
     public function riwayatTransaksi(Request $request): View
     {
@@ -604,7 +639,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Display detail for a completed or cancelled transaction.
+     * Menampilkan detail transaksi yang sudah selesai atau dibatalkan.
      */
     public function showRiwayatTransaksi(Rental $rental): View
     {

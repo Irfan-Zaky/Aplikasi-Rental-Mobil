@@ -288,9 +288,12 @@
                 <div id="daftar-mobil">
                     @forelse ($cars as $mobil)
                         @php
+                            // Card tidak dihapus saat terbooking; variabel ini hanya menentukan badge
+                            // dan apakah link "Pilih Car" boleh aktif.
                             $fotoUtama = data_get($mobil, 'fotoUtama.path_foto');
                             $srcFoto = $fotoUtama ? asset('storage/'.$fotoUtama) : asset('img/foto-mobil-kecil.png');
                             $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+                            // $carIdsTerboking berasal dari Rental::beririsan()->pemblokir() di controller.
                             $terboking = $adaFilterTanggal && in_array($mobil->car_id, $carIdsTerboking ?? [], true);
                             $dalamPerbaikan = $mobil->status === \App\Enums\CarStatus::Perbaikan->value;
                             $jadwalNonaktif = $adaFilterTanggal
@@ -299,10 +302,12 @@
                             $dapatDipesan = ! $dalamPerbaikan && ! ($adaFilterTanggal && ($terboking || $jadwalNonaktif));
 
                             if ($adaFilterTanggal) {
+                                // Saat filter tanggal aktif, badge menunjukkan ketersediaan pada rentang itu.
                                 $labelStatus = $terboking
                                     ? 'Disewa'
                                     : ($dalamPerbaikan ? 'Perbaikan' : ($jadwalNonaktif ? 'Nonaktif' : 'Tersedia'));
                             } else {
+                                // Tanpa filter tanggal, badge menunjukkan status operasional mobil saat ini.
                                 $labelStatus = $mobil->status ?? 'Tersedia';
                             }
 

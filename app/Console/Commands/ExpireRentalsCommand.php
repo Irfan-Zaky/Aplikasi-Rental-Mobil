@@ -15,10 +15,16 @@ use Illuminate\Database\Eloquent\Collection;
 
 #[Signature('rentals:expire')]
 #[Description('Membatalkan rental yang batas pembayarannya sudah terlewat.')]
+/**
+ * Membatalkan rental yang batas pembayarannya sudah lewat.
+ *
+ * Query hanya mengambil rental dengan payment Sewa berstatus Menunggu Pembayaran,
+ * jadi payment yang sudah Menunggu Konfirmasi/Berhasil tidak pernah dibatalkan.
+ */
 class ExpireRentalsCommand extends Command
 {
     /**
-     * Execute the console command.
+     * Menjalankan command.
      */
     public function handle(PaymentExpiryService $paymentExpiry): int
     {
@@ -36,8 +42,10 @@ class ExpireRentalsCommand extends Command
                     ->whereNotNull('expires_at')
                     ->where('expires_at', '<=', $now);
             })
+            // chunkById menjaga memori tetap kecil bila rental sudah banyak.
             ->chunkById(100, function (Collection $rentals) use ($paymentExpiry, $now, &$dibatalkan): void {
                 foreach ($rentals as $rental) {
+                    // Service melakukan lock + validasi ulang sebelum membatalkan.
                     if ($paymentExpiry->batalkanJikaKedaluwarsa($rental, $now)) {
                         $dibatalkan++;
                     }

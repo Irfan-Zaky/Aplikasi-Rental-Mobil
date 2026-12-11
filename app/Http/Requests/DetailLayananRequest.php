@@ -6,10 +6,18 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Validasi form detail layanan (C-11).
+ *
+ * Aturan berubah tergantung pilihan:
+ * - Dengan sopir: alamat penjemputan wajib, metode penerimaan tidak dipakai.
+ * - Lepas kunci + diantar: alamat pengantaran wajib.
+ * - Lepas kunci + ambil: tidak perlu alamat.
+ */
 class DetailLayananRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Hanya customer yang sudah login yang boleh mengirim form ini.
      */
     public function authorize(): bool
     {
@@ -17,7 +25,7 @@ class DetailLayananRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Aturan validasi kondisional sesuai jenis layanan.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -27,6 +35,7 @@ class DetailLayananRequest extends FormRequest
 
         return [
             'layanan' => ['required', Rule::in(['dengan-sopir', 'lepas-kunci'])],
+            // 'exclude' membuang field yang tidak relevan dari hasil validated().
             'alamat_penjemputan' => [$denganSopir ? 'required' : 'exclude', 'string', 'max:255'],
             'metode_penerimaan' => [$denganSopir ? 'exclude' : 'required', Rule::in(['diantar', 'ambil'])],
             'lokasi_pengantaran' => [

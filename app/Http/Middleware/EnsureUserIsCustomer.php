@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Membatasi route customer hanya untuk akun bertipe customer.
+ * Tamu ditangani middleware auth; akun admin yang mencoba masuk akan mendapat 403.
+ */
 class EnsureUserIsCustomer
 {
     /**

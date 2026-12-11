@@ -10,6 +10,12 @@ use App\Models\Rental;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
+/**
+ * Menghitung tanggal efektif sebuah mobil mulai berstatus Nonaktif.
+ *
+ * Kalau masih ada rental pemblokir, tanggal dimundurkan ke hari setelah
+ * rental terakhir berakhir supaya sewa yang sudah dibayar tidak terganggu.
+ */
 final class CarDeactivationService
 {
     /**
@@ -19,6 +25,8 @@ final class CarDeactivationService
     public function tanggalEfektif(Car $mobil, Carbon $tanggalDiminta): Carbon
     {
         $tanggalEfektif = $tanggalDiminta->copy()->startOfDay();
+
+        // Cari end_date paling akhir dari rental yang masih memblokir mobil ini.
         $akhirRental = Rental::query()
             ->where('car_id', $mobil->car_id)
             ->where(function (Builder $query): void {
@@ -38,6 +46,7 @@ final class CarDeactivationService
             return $tanggalEfektif;
         }
 
+        // Hari setelah rental terakhir berakhir, karena tanggal sewa inklusif.
         $tanggalSelesaiRental = Carbon::parse($akhirRental)->addDay()->startOfDay();
 
         return $tanggalSelesaiRental->greaterThan($tanggalEfektif)

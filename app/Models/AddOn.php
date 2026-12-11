@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * Detail layanan tambahan dari satu rental: metode serah terima, alamat,
+ * dan biaya sopir. Relasinya satu-ke-satu dengan rental (primary key = rental_id).
+ *
  * @property HandoverMethod|null $handover_method
  */
 class AddOn extends Model
