@@ -18,7 +18,7 @@ Acuan skema database untuk AI agent. Baca dokumen ini setiap kali pekerjaan meny
 4. Nama tabel mengikuti rancangan: tunggal dan huruf kecil (`account`, `car`, `car_photo`, `rental`, `add_on`, `payment`, `qris`, `cash`, `booking_history`). PK juga mengikuti rancangan (`account_id`, `car_id`, `photo_id`, `rental_id`, `payment_id`, `history_id`), bukan `id`.
 5. `rental.customer_nik` memakai cast `encrypted`. Foto KTP dan selfie disimpan di disk private.
 6. FK ke `account` dan `car` dari `rental`: `restrictOnDelete` (riwayat tidak boleh hilang). `car` memakai soft delete.
-7. Perubahan `rental.status` hanya lewat `Rental::transitionTo()` yang menulis `booking_history`.
+7. Perubahan `rental.status` hanya lewat `Rental::transitionTo()` yang menulis `booking_history`. Aksi Serah Terima Unit (F006) tidak mengubah status; ia hanya menambah baris `booking_history`.
 8. Setiap FK dan kolom yang dipakai untuk pencarian/filter harus ber-index (lihat tiap tabel).
 
 ---
@@ -214,6 +214,8 @@ Index: `(rental_id, status)`, `(status, expires_at)`.
 | changed_at | timestamp | tidak | Default sekarang |
 
 Unique: `(rental_id, sequence_no)`. `sequence_no` diisi `max + 1` di dalam transaksi yang sama dengan perubahan status. Tabel ini **append-only**: tidak ada update atau delete.
+
+Serah terima unit (F006) menambah satu baris dengan `status` = status rental saat itu, `changed_by` = admin, dan `note = "Unit diserahkan ke customer"`, tanpa mengubah `rental.status`. Duplikat dicek dari `note` tersebut per rental.
 
 ---
 

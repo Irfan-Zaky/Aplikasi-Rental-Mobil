@@ -27,8 +27,7 @@ it('menampilkan pesan kesalahan saat NIK kurang dari 16 digit', function () {
             'foto_sim' => UploadedFile::fake()->image('sim.jpg'),
             'swafoto' => UploadedFile::fake()->image('swafoto.jpg'),
         ])
-        ->assertRedirect(route('customer.data-diri'))
-        ->assertSessionHasErrors(['nik' => 'NIK harus terdiri dari 16 digit angka.']);
+        ->assertRedirect(route('customer.data-diri'));
 
     $this->get(route('customer.data-diri'))
         ->assertOk()

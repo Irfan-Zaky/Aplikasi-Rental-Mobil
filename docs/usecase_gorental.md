@@ -38,6 +38,7 @@ Satu model `Account` (tabel `account`), pembeda hanya `role`.
 | `Menunggu Pembayaran` / `Menunggu Verifikasi` / `Pembayaran Berhasil` | `Dibatalkan` | Admin menekan Batalkan Pesanan (alasan wajib) | Admin |
 
 - Perubahan status **hanya** lewat satu method terpusat (`Rental::transitionTo()`) yang juga menulis `booking_history`.
+- Aksi **Serah Terima Unit** (F006) tidak mengubah status rental maupun mobil. Aksi ini hanya menambah baris `booking_history` sebagai jejak audit.
 - Transisi di luar tabel ini **ditolak**.
 - Auto-cancel hanya untuk payment yang benar-benar belum dibayar. Payment `Menunggu Konfirmasi` atau `Berhasil` tidak dibatalkan otomatis meskipun `expires_at` terlewat; pembayaran yang sudah masuk menunggu konfirmasi admin.
 
@@ -308,6 +309,15 @@ Urutan wajib:
 - Admin menekan **Batalkan Pesanan** (alasan wajib → `cancel_reason`, `cancelled_at`) → rental `Dibatalkan`, payment yang belum `Berhasil` → `Kadaluarsa`. Refund di luar lingkup.
 - QRIS belum diterima → payment tetap `Menunggu Pembayaran`, admin belum bisa konfirmasi.
 - QRIS gagal → payment `Gagal`, **tidak** ada invoice dan kode booking.
+
+**Serah terima unit (A-08):**
+
+1. Tombol **Serah Terima Unit** hanya tampil bila rental berstatus `Pembayaran Berhasil`, `Berjalan`, atau `Terlambat`, dan serah terima belum pernah dicatat.
+2. Admin menekan tombol dan mengonfirmasi aksi.
+3. Sistem dalam satu transaksi database mengunci rental, memvalidasi status, lalu memastikan belum ada catatan serah terima. Status tidak valid atau catatan sudah ada → `409`.
+4. Sistem menulis satu baris `booking_history`: `sequence_no = max + 1`, `status` = status rental saat itu, `changed_by` = admin, `note = "Unit diserahkan ke customer"`, `changed_at = now()`.
+5. Sistem **tidak** mengubah `rental.status`, `car.status`, atau jadwal scheduler. `Pembayaran Berhasil → Berjalan` dan `car.status → Disewa` tetap dijalankan scheduler `rentals:tick` saat `start_date` tiba.
+6. Riwayat serah terima tampil pada kartu **Riwayat Status** di A-08.
 
 ### F007 — Melihat Riwayat Pemesanan
 

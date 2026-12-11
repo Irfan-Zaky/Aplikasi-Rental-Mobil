@@ -10,6 +10,13 @@
     ])
 
     <main>
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm" role="alert">
+                {{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            </div>
+        @endif
+
         <section>
             <div class="container py-4">
                 <div class="row g-4 align-items-start">
@@ -151,15 +158,20 @@
                 </form>
             @endif
 
-            <button type="button" class="btn text-white px-4 py-2 rounded-3 fw-medium d-inline-flex align-items-center gap-2 shadow-sm" style="background-color: #0d1b2a;" title="Serah terima kendaraan kepada customer">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.5 2.8C2.1 11 2 11.5 2 12v4c0 .6.4 1 1 1h2"/>
-                    <circle cx="7" cy="17" r="2"/>
-                    <path d="M9 17h6"/>
-                    <circle cx="17" cy="17" r="2"/>
-                </svg>
-                <span>Serah Terima Unit</span>
-            </button>
+            @if ($bisaSerahTerima)
+                <form action="{{ route('admin.transaksi.serah-terima', $rental) }}" method="POST" class="form-konfirmasi" data-pesan="Catat serah terima unit untuk transaksi ini?">
+                    @csrf
+                    <button type="submit" class="btn text-white px-4 py-2 rounded-3 fw-medium d-inline-flex align-items-center gap-2 shadow-sm" style="background-color: #0d1b2a;" title="Serah terima kendaraan kepada customer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.5 2.8C2.1 11 2 11.5 2 12v4c0 .6.4 1 1 1h2"/>
+                            <circle cx="7" cy="17" r="2"/>
+                            <path d="M9 17h6"/>
+                            <circle cx="17" cy="17" r="2"/>
+                        </svg>
+                        <span>Serah Terima Unit</span>
+                    </button>
+                </form>
+            @endif
 
             @if ($bisaDiselesaikan)
                 @if ($terlambat)
@@ -190,6 +202,34 @@
 
             <a href="{{ route('admin.transaksi') }}" class="btn btn-outline-light px-4 py-2 rounded-3 fw-medium shadow-sm bg-white text-decoration-none" style="border-color: #ff7a00; color:#ff7a00">Kembali</a>
         </div>
+
+        <section aria-label="Riwayat Status" class="mt-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+                <h4 class="fw-bold mb-4">Riwayat Status</h4>
+                <div class="row g-3">
+                    @forelse ($rental->bookingHistories->sortBy('sequence_no') as $history)
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <div class="card border border-secondary-subtle shadow-sm rounded-3 p-3 h-100 bg-white">
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <img src="{{ asset('img_admin/detail-riwayat-transaksi/check.svg') }}" alt="" width="20" />
+                                    <h6 class="fw-bold mb-0" style="font-size: 14px;">
+                                        {{ $history->sequence_no }}. {{ $history->status->value }}
+                                    </h6>
+                                </div>
+                                <div>
+                                    <p class="text-primary small mb-1 fw-semibold" style="font-size: 12px;">
+                                        {{ $history->changed_at?->format('d M Y · H.i') }} WIB
+                                    </p>
+                                    <small class="text-muted" style="font-size: 11px;">{{ $history->note ?: 'Perubahan status' }}</small>
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="col-12 text-muted small">Belum ada riwayat status.</div>
+                    @endforelse
+                </div>
+            </div>
+        </section>
     </main>
 
     @if ($bisaDiselesaikan && $terlambat)

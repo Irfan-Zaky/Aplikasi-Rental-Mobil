@@ -40,6 +40,7 @@
                             <li>{{ $pesan }}</li>
                         @endforeach
                     </ul>
+                    <p class="small mb-0 mt-1">Foto yang sudah dipilih perlu diunggah ulang.</p>
                 </div>
             @endif
 
@@ -67,7 +68,8 @@
                 <label for="nik" class="h8 fw-bold">NIK</label>
                 <input type="text" class="form-control mt-1" style="border-color: #0b1d33" id="nik"
                     name="nik" placeholder="16 digit nomor KTP" inputmode="numeric" maxlength="16"
-                    value="{{ old('nik') }}" required />
+                    pattern="[0-9]{16}" title="NIK harus terdiri dari 16 digit angka" value="{{ old('nik') }}"
+                    required />
                 @error('nik')
                     <div class="text-danger small mt-1">{{ $message }}</div>
                 @enderror

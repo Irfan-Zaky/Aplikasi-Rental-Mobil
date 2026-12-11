@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AdminController extends Controller
 {
+    private const CATATAN_SERAH_TERIMA = 'Unit diserahkan ke customer';
+
     public function __construct(private LateFeeCalculator $lateFeeCalculator) {}
 
     /**
@@ -167,11 +169,14 @@ class AdminController extends Controller
         $terlambat = now()->greaterThan($rental->end_date);
 
         $bisaDikonfirmasi = $this->bisaKonfirmasiPembayaran($rental->status, $paymentSewa);
+        $sudahSerahTerima = $rental->bookingHistories
+            ->contains(fn ($history): bool => $history->note === self::CATATAN_SERAH_TERIMA);
 
         return view('detail-transaksi', [
             'transaksi' => $transaksiObj,
             'rental' => $rental,
             'bisaDikonfirmasi' => $bisaDikonfirmasi,
+            'bisaSerahTerima' => ! $sudahSerahTerima && $this->statusMengizinkanSerahTerima($rental->status),
             'bisaDiselesaikan' => in_array($rental->status, [RentalStatus::Berjalan, RentalStatus::Terlambat], true),
             'bisaDibatalkan' => in_array($rental->status, [
                 RentalStatus::MenungguPembayaran,
@@ -250,6 +255,54 @@ class AdminController extends Controller
         });
 
         return back()->with('success', 'Pembayaran berhasil dikonfirmasi.');
+    }
+
+    /**
+     * Record a unit handover without changing the rental or car status (F006).
+     */
+    public function serahTerima(Request $request, Rental $rental): RedirectResponse
+    {
+        $admin = $request->user();
+
+        DB::transaction(function () use ($rental, $admin): void {
+            $rentalTerkunci = Rental::whereKey($rental->rental_id)->lockForUpdate()->firstOrFail();
+
+            abort_unless(
+                $this->statusMengizinkanSerahTerima($rentalTerkunci->status),
+                409,
+                'Status transaksi ini belum bisa dicatat serah terimanya.'
+            );
+
+            abort_if(
+                $rentalTerkunci->bookingHistories()
+                    ->where('note', self::CATATAN_SERAH_TERIMA)
+                    ->exists(),
+                409,
+                'Serah terima transaksi ini sudah dicatat.'
+            );
+
+            $rentalTerkunci->bookingHistories()->create([
+                'sequence_no' => (int) $rentalTerkunci->bookingHistories()->max('sequence_no') + 1,
+                'status' => $rentalTerkunci->status,
+                'changed_by' => $admin->account_id,
+                'note' => self::CATATAN_SERAH_TERIMA,
+                'changed_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Serah terima unit berhasil dicatat.');
+    }
+
+    /**
+     * Serah terima hanya dicatat setelah pembayaran berhasil dan sebelum transaksi selesai.
+     */
+    private function statusMengizinkanSerahTerima(RentalStatus $status): bool
+    {
+        return in_array($status, [
+            RentalStatus::PembayaranBerhasil,
+            RentalStatus::Berjalan,
+            RentalStatus::Terlambat,
+        ], true);
     }
 
     /**

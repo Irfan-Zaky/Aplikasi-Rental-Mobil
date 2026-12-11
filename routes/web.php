@@ -91,6 +91,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/transaksi/{rental}', [AdminController::class, 'showTransaksi'])->name('admin.transaksi.show');
     Route::post('/admin/transaksi/{rental}/konfirmasi-pembayaran', [AdminController::class, 'konfirmasiPembayaran'])
         ->name('admin.transaksi.konfirmasi-pembayaran');
+    Route::post('/admin/transaksi/{rental}/serah-terima', [AdminController::class, 'serahTerima'])
+        ->name('admin.transaksi.serah-terima');
     Route::post('/admin/transaksi/{rental}/selesaikan', [AdminController::class, 'selesaikan'])
         ->name('admin.transaksi.selesaikan');
     Route::post('/admin/transaksi/{rental}/batalkan', [AdminController::class, 'batalkan'])

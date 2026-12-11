@@ -8,6 +8,7 @@
         $tahap = (int) data_get($pesanan, 'tahap', 1);
         $ikonBiru = asset('img/detail pesanan/bulat-biru.svg');
         $ikonPutih = asset('img/detail pesanan/bulat-putih.svg');
+        $fraksiProgres = ($tahap - 1) / 2;
     @endphp
 
     <nav class="navbar bg-white py-3 border-bottom">
@@ -21,14 +22,19 @@
 
     <main>
         <section aria-label="Tahapan pesanan" class="px-4 py-3 bg-white rounded-4 shadow-sm my-3">
-            <ol class="d-flex justify-content-between align-items-center list-unstyled m-0 p-0 position-relative">
-                <li class="d-flex flex-column align-items-center text-center position-relative z-1">
+            <ol class="d-flex align-items-center list-unstyled m-0 p-0 position-relative" data-tahap="{{ $tahap }}">
+                <span aria-hidden="true" data-stepper-track class="position-absolute" style="top: 7px; left: 16.6667%; right: 16.6667%; height: 2px; background-color: #DCE5EC; z-index: 0;"></span>
+                <span aria-hidden="true" data-progress="{{ $fraksiProgres * 100 }}" class="position-absolute" style="top: 7px; left: 16.6667%; width: {{ $fraksiProgres * 66.6667 }}%; height: 2px; background-color: #071A2F; z-index: 0;"></span>
+
+                <li class="d-flex flex-column align-items-center text-center position-relative z-1"
+                    style="flex: 1 1 0%; min-width: 0;" data-step="1" data-active="true">
                     <img id="step-1-img" src="{{ $ikonBiru }}" alt="Tahap 1" width="16" height="16"
                         class="mb-2" />
                     <span id="step-1-text" class="small fw-bold text-dark" style="font-size: 12px;">Menunggu<br>Pembayaran</span>
                 </li>
 
-                <li class="d-flex flex-column align-items-center text-center position-relative z-1">
+                <li class="d-flex flex-column align-items-center text-center position-relative z-1"
+                    style="flex: 1 1 0%; min-width: 0;" data-step="2" data-active="{{ $tahap >= 2 ? 'true' : 'false' }}">
                     <img id="step-2-img" src="{{ $tahap >= 2 ? $ikonBiru : $ikonPutih }}" alt="Tahap 2" width="16"
                         height="16"
                         class="mb-2 {{ $tahap >= 2 ? '' : 'border border-secondary rounded-circle' }}" />
@@ -36,7 +42,8 @@
                         class="small {{ $tahap >= 2 ? 'fw-bold text-dark' : 'text-muted' }}" style="font-size: 12px;">Pembayaran<br>Berhasil</span>
                 </li>
 
-                <li class="d-flex flex-column align-items-center text-center position-relative z-1">
+                <li class="d-flex flex-column align-items-center text-center position-relative z-1"
+                    style="flex: 1 1 0%; min-width: 0;" data-step="3" data-active="{{ $tahap >= 3 ? 'true' : 'false' }}">
                     <img id="step-3-img" src="{{ $tahap >= 3 ? $ikonBiru : $ikonPutih }}" alt="Tahap 3" width="16"
                         height="16"
                         class="mb-2 {{ $tahap >= 3 ? '' : 'border border-secondary rounded-circle' }}" />

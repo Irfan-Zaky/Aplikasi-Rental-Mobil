@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RentalStatus;
 use App\Models\Account;
 use App\Models\Car;
 use App\Models\CarPhoto;
@@ -27,6 +28,22 @@ class CustomerMainPagesTest extends TestCase
             'katalog' => ['/customer/katalog'],
             'riwayat' => ['/customer/riwayat'],
             'profil' => ['/customer/profil'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{RentalStatus, int, int}>
+     */
+    public static function tahapStepper(): array
+    {
+        return [
+            'menunggu pembayaran' => [RentalStatus::MenungguPembayaran, 1, 0],
+            'menunggu verifikasi' => [RentalStatus::MenungguVerifikasi, 1, 0],
+            'pembayaran berhasil' => [RentalStatus::PembayaranBerhasil, 2, 50],
+            'berjalan' => [RentalStatus::Berjalan, 2, 50],
+            'terlambat' => [RentalStatus::Terlambat, 2, 50],
+            'selesai' => [RentalStatus::Selesai, 3, 100],
+            'dibatalkan' => [RentalStatus::Dibatalkan, 1, 0],
         ];
     }
 
@@ -85,6 +102,29 @@ class CustomerMainPagesTest extends TestCase
         $this->get($url)
             ->assertOk()
             ->assertSee('Detail Pesanan');
+    }
+
+    #[DataProvider('tahapStepper')]
+    public function test_detail_pesanan_menampilkan_tahap_stepper_sesuai_status(RentalStatus $status, int $tahap, int $progres): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => $status,
+        ]);
+
+        $response = $this->actingAs($customer)->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]));
+
+        $response->assertOk()
+            ->assertSee('data-tahap="'.$tahap.'"', false)
+            ->assertSee('data-progress="'.$progres.'"', false)
+            ->assertSee('data-stepper-track', false)
+            ->assertSee('data-step="1" data-active="true"', false)
+            ->assertSee('data-step="2" data-active="'.($tahap >= 2 ? 'true' : 'false').'"', false)
+            ->assertSee('data-step="3" data-active="'.($tahap >= 3 ? 'true' : 'false').'"', false)
+            ->assertSee('Menunggu<br>Pembayaran', false)
+            ->assertSee('Pembayaran<br>Berhasil', false)
+            ->assertSee('Selesai');
     }
 
     public function test_profil_menampilkan_data_customer_yang_login(): void
