@@ -46,11 +46,13 @@ class PemesananCarTest extends TestCase
 
         $this->actingAs($customer);
 
-        $this->get(route('customer.detail-mobil', $mobil))
+        $this->get(route('customer.detail-mobil', [
+            'mobil' => $mobil->car_id,
+            'tanggal-mulai' => $mulai,
+            'tanggal-selesai' => $selesai,
+        ]))
             ->assertOk()
             ->assertSee('Pilih Car');
-
-        $this->get(route('customer.pilih-tanggal', ['id' => $mobil->car_id]))->assertOk();
 
         $this->get(route('customer.ketersediaan-mobil', [
             'id' => $mobil->car_id,
@@ -173,7 +175,11 @@ class PemesananCarTest extends TestCase
         ];
 
         $this->actingAs($customer)->get(route('customer.ketersediaan-mobil', $query))
-            ->assertRedirect(route('customer.pilih-tanggal', $query))
+            ->assertRedirect(route('customer.detail-mobil', [
+                'mobil' => $mobil->car_id,
+                'tanggal-mulai' => $mulai,
+                'tanggal-selesai' => $selesai,
+            ]))
             ->assertSessionHas('modal_tidak_tersedia');
     }
 
@@ -465,7 +471,7 @@ class PemesananCarTest extends TestCase
 
         $this->get(route('customer.detail-mobil', $mobil))
             ->assertRedirect(route('customer.login'));
-        $this->get(route('customer.pilih-tanggal', ['id' => $mobil->car_id]))
+        $this->get(route('customer.ketersediaan-mobil', ['id' => $mobil->car_id]))
             ->assertRedirect(route('customer.login'));
         $this->get(route('customer.data-diri'))->assertRedirect(route('customer.login'));
     }

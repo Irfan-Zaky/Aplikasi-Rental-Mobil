@@ -103,7 +103,6 @@ it('rejects direct booking steps for an inactive car', function (Closure $url) {
         ->get($url($mobil))
         ->assertNotFound();
 })->with([
-    'pilih tanggal' => [fn (Car $mobil): string => route('customer.pilih-tanggal', ['id' => $mobil->car_id])],
     'ketersediaan mobil' => [fn (Car $mobil): string => route('customer.ketersediaan-mobil', [
         'id' => $mobil->car_id,
         'tanggal-mulai' => '2027-12-01',

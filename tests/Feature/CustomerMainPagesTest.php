@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\HandoverMethod;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Enums\PaymentType;
 use App\Enums\RentalStatus;
 use App\Models\Account;
 use App\Models\Car;
@@ -552,5 +556,142 @@ class CustomerMainPagesTest extends TestCase
         $this->assertStringStartsWith('profil/', $pathBaru);
         Storage::disk('public')->assertMissing('profil/lama.jpg');
         Storage::disk('public')->assertExists($pathBaru);
+    }
+
+    public function test_detail_pesanan_menampilkan_tautan_invoice_saat_invoice_sudah_terbit(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'booking_code' => 'BK-ABC123',
+            'invoice_number' => 'INV-2026-0001',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('INV-2026-0001')
+            ->assertSee(route('customer.invoice', ['id' => $rental->rental_id], false), false)
+            ->assertSee('Lihat Invoice');
+    }
+
+    public function test_detail_pesanan_tidak_menampilkan_tautan_invoice_saat_invoice_belum_terbit(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'booking_code' => null,
+            'invoice_number' => null,
+            'invoice_issued_at' => null,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Menunggu konfirmasi pembayaran')
+            ->assertDontSee('Lihat Invoice');
+    }
+
+    public function test_tamu_diarahkan_ke_login_saat_membuka_invoice(): void
+    {
+        $this->get(route('customer.invoice', ['id' => 1]))
+            ->assertRedirect(route('customer.login'));
+    }
+
+    public function test_admin_tidak_dapat_membuka_invoice_customer(): void
+    {
+        $admin = Account::factory()->admin()->create();
+        $rental = Rental::factory()->create([
+            'invoice_number' => 'INV-2026-0001',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('customer.invoice', ['id' => $rental->rental_id]))
+            ->assertForbidden();
+    }
+
+    public function test_customer_dapat_melihat_invoice_miliknya_setelah_terbit(): void
+    {
+        $customer = Account::factory()->create();
+        $car = Car::factory()->create([
+            'merk' => 'Toyota',
+            'nama_mobil' => 'Avanza',
+            'harga_sewa' => 450000,
+        ]);
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'car_id' => $car->car_id,
+            'booking_code' => 'BK-7N4X9K',
+            'invoice_number' => 'INV-2026-0001',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+            'customer_name' => 'Budi Santoso',
+            'start_date' => '2026-10-12 00:00:00',
+            'end_date' => '2026-10-14 23:59:59',
+            'duration' => 3,
+            'price_per_day' => 450000,
+            'subtotal' => 1350000,
+            'total_rental' => 1400000,
+            'self_driver' => true,
+        ]);
+        $rental->addOn()->create([
+            'driver_fee' => 50000,
+            'pickup_point' => 'Bandara',
+            'handover_method' => HandoverMethod::Diantar,
+        ]);
+        $rental->payments()->create([
+            'type' => PaymentType::Sewa,
+            'method' => PaymentMethod::QRIS,
+            'amount' => 1400000,
+            'status' => PaymentStatus::Berhasil,
+            'paid_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.invoice', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Invoice')
+            ->assertSee('INV-2026-0001')
+            ->assertSee('BK-7N4X9K')
+            ->assertSee('Budi Santoso')
+            ->assertSee('Toyota Avanza')
+            ->assertSee('Lepas Kunci')
+            ->assertSee('Dibayar via QRIS')
+            ->assertSee('Rp 1.400.000')
+            ->assertSee('Rp 450.000')
+            ->assertSee('Rp 1.350.000')
+            ->assertSee('Biaya sopir')
+            ->assertSee('Rp 50.000')
+            ->assertSee(route('customer.detail-pesanan', ['id' => $rental->rental_id], false), false);
+    }
+
+    public function test_customer_tidak_dapat_melihat_invoice_yang_belum_terbit(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'invoice_number' => null,
+            'invoice_issued_at' => null,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.invoice', ['id' => $rental->rental_id]))
+            ->assertNotFound();
+    }
+
+    public function test_customer_tidak_dapat_melihat_invoice_milik_customer_lain(): void
+    {
+        $pemilik = Account::factory()->create();
+        $penyusup = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $pemilik->account_id,
+            'invoice_number' => 'INV-2026-0001',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $this->actingAs($penyusup)
+            ->get(route('customer.invoice', ['id' => $rental->rental_id]))
+            ->assertNotFound();
     }
 }

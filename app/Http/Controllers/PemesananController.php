@@ -101,48 +101,11 @@ class PemesananController extends Controller
     }
 
     /**
-     * Menampilkan halaman pilih tanggal (C-07).
-     *
-     * Halaman ini belum menyimpan rental ke database; hanya menghitung durasi
-     * dan estimasi biaya dari tanggal yang dikirim lewat query string.
-     */
-    public function pilihTanggal(Request $request): View
-    {
-        $mobil = Car::tampilDiKatalog()->findOrFail($request->integer('id'));
-
-        // Kalau customer berganti mobil, draft lama dibuang agar data tidak tercampur.
-        if ($this->draft('car_id') !== $mobil->car_id) {
-            $this->resetDraft(['car_id' => $mobil->car_id]);
-        }
-
-        $tanggalMulai = $request->string('tanggal-mulai')->toString();
-        $tanggalSelesai = $request->string('tanggal-selesai')->toString();
-        $durasi = null;
-        $estimasiBiaya = null;
-
-        if ($tanggalMulai !== '' && $tanggalSelesai !== '') {
-            $start = Carbon::parse($tanggalMulai)->startOfDay();
-            $end = Carbon::parse($tanggalSelesai)->endOfDay();
-            $durasi = $this->hitungDurasi($start, $end);
-            $estimasiBiaya = $this->rupiah($durasi * $mobil->harga_sewa);
-        }
-
-        return view('customer.pilih-tanggal', [
-            'mobil' => $mobil,
-            'tanggalMulai' => $tanggalMulai,
-            'tanggalSelesai' => $tanggalSelesai,
-            'durasi' => $durasi,
-            'estimasiBiaya' => $estimasiBiaya,
-            'modalTidakTersedia' => session()->pull('modal_tidak_tersedia'),
-        ]);
-    }
-
-    /**
      * Memvalidasi tanggal, mengecek ketersediaan, lalu menyimpan draft (C-08).
      *
-     * Kalau mobil tidak tersedia, customer dikembalikan ke halaman pilih tanggal
-     * dengan modal penjelasan. Kalau tersedia, data tanggal disimpan di session,
-     * belum di tabel rental.
+     * Tanggal dipilih di katalog, lalu dikirim dari detail mobil. Kalau mobil
+     * tidak tersedia, customer dikembalikan ke detail mobil dengan modal S-01.
+     * Kalau tersedia, data tanggal disimpan di session, belum di tabel rental.
      */
     public function ketersediaanCar(Request $request): View|RedirectResponse
     {
@@ -159,8 +122,8 @@ class PemesananController extends Controller
 
         // Pengecekan ulang di server, bukan hanya mengandalkan badge di katalog.
         if (! $this->mobilTersedia($mobil, $start, $end)) {
-            return redirect()->route('customer.pilih-tanggal', [
-                'id' => $mobil->car_id,
+            return redirect()->route('customer.detail-mobil', [
+                'mobil' => $mobil->car_id,
                 'tanggal-mulai' => $validated['tanggal-mulai'],
                 'tanggal-selesai' => $validated['tanggal-selesai'],
             ])->with('modal_tidak_tersedia', [
@@ -168,6 +131,11 @@ class PemesananController extends Controller
                 'tanggal_mulai' => $start->format('d M Y'),
                 'tanggal_selesai' => $end->format('d M Y'),
             ]);
+        }
+
+        // Kalau customer berganti mobil, draft lama dibuang agar data tidak tercampur.
+        if ($this->draft('car_id') !== $mobil->car_id) {
+            $this->resetDraft(['car_id' => $mobil->car_id]);
         }
 
         $this->simpanDraft([

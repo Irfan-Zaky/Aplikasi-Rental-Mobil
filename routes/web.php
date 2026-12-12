@@ -45,13 +45,13 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::get('/katalog', [KatalogController::class, 'index'])->name('katalog');
         Route::get('/riwayat', [CustomerController::class, 'riwayat'])->name('riwayat');
         Route::get('/detail-pesanan', [CustomerController::class, 'detailPesanan'])->name('detail-pesanan');
+        Route::get('/invoice', [CustomerController::class, 'invoice'])->name('invoice');
         Route::get('/profil', [CustomerController::class, 'profil'])->name('profil');
         Route::get('/edit-profil', [CustomerController::class, 'editProfil'])->name('edit-profil');
         Route::post('/edit-profil', [CustomerController::class, 'updateProfil'])->name('edit-profil.update');
 
-        // Langkah awal: pilih mobil dan rentang tanggal.
+        // Langkah awal: pilih mobil, lalu cek ketersediaan berdasarkan tanggal dari katalog.
         Route::get('/detail-mobil/{mobil}', [PemesananController::class, 'detailCar'])->name('detail-mobil');
-        Route::get('/pilih-tanggal', [PemesananController::class, 'pilihTanggal'])->name('pilih-tanggal');
         Route::get('/ketersediaan-mobil', [PemesananController::class, 'ketersediaanCar'])->name('ketersediaan-mobil');
 
         // Draft pemesanan: syarat, layanan, dan data diri. Belum ada baris rental di database.

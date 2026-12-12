@@ -70,7 +70,11 @@ it('rejects dates that reach the scheduled deactivation date', function () {
 
     $this->actingAs($customer)
         ->get(route('customer.ketersediaan-mobil', $query))
-        ->assertRedirect(route('customer.pilih-tanggal', $query))
+        ->assertRedirect(route('customer.detail-mobil', [
+            'mobil' => $mobil->car_id,
+            'tanggal-mulai' => $query['tanggal-mulai'],
+            'tanggal-selesai' => $query['tanggal-selesai'],
+        ]))
         ->assertSessionHas('modal_tidak_tersedia.nama_mobil', 'Toyota Avanza')
         ->assertSessionMissing('pemesanan_draft.car_id');
 });
@@ -100,26 +104,34 @@ it('opens the S-01 modal and leaves the draft empty when the car is already book
 
     $this->actingAs($customer)
         ->get(route('customer.ketersediaan-mobil', $query))
-        ->assertRedirect(route('customer.pilih-tanggal', $query))
+        ->assertRedirect(route('customer.detail-mobil', [
+            'mobil' => $mobil->car_id,
+            'tanggal-mulai' => $query['tanggal-mulai'],
+            'tanggal-selesai' => $query['tanggal-selesai'],
+        ]))
         ->assertSessionHas('modal_tidak_tersedia.nama_mobil', 'Toyota Avanza')
         ->assertSessionMissing('pemesanan_draft.car_id');
 
-    $this->get(route('customer.pilih-tanggal', $query))
+    $this->get(route('customer.detail-mobil', [
+        'mobil' => $mobil->car_id,
+        'tanggal-mulai' => $query['tanggal-mulai'],
+        'tanggal-selesai' => $query['tanggal-selesai'],
+    ]))
         ->assertOk()
         ->assertSee('Car Tidak Tersedia')
         ->assertSee('Ganti Tanggal')
         ->assertSee('Ganti Car');
 });
 
-it('shows validation errors on the date form when the end date precedes the start date', function () {
+it('shows validation errors on the detail page when the end date precedes the start date', function () {
     $this->travelTo('2026-11-23 09:00:00');
 
     $customer = Account::factory()->create();
     $mobil = Car::factory()->create(['status' => 'Tersedia']);
 
-    $urlPilihTanggal = route('customer.pilih-tanggal', ['id' => $mobil->car_id]);
+    $urlDetail = route('customer.detail-mobil', ['mobil' => $mobil->car_id]);
 
-    $this->from($urlPilihTanggal)
+    $this->from($urlDetail)
         ->actingAs($customer)
         ->followingRedirects()
         ->get(route('customer.ketersediaan-mobil', [

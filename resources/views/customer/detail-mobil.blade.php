@@ -10,10 +10,11 @@
         $dapatDipesan = $dapatDipesan ?? true;
         $labelStatusDetail = $mobil?->status ?? 'Tersedia';
 
+        $tanggalMulaiTerpilih = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+
         if (! $dapatDipesan
             && $labelStatusDetail === \App\Enums\CarStatus::Tersedia->value
-            && filled($tanggalMulai ?? null)
-            && filled($tanggalSelesai ?? null)) {
+            && $tanggalMulaiTerpilih) {
             $labelStatusDetail = \App\Enums\CarStatus::Disewa->value;
         }
 
@@ -23,6 +24,8 @@
             'Nonaktif' => 'bg-danger bg-opacity-10 text-danger',
             default => 'bg-success bg-opacity-10 text-success',
         };
+
+        $bisaLanjut = $dapatDipesan && $tanggalMulaiTerpilih;
     @endphp
 
     <nav class="navbar bg-white py-3 border-bottom">
@@ -38,6 +41,16 @@
     </nav>
 
     <main>
+        @if ($errors->any())
+            <div class="alert alert-danger mx-3 mt-3 mb-0 small" role="alert">
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <section class="card border-0 shadow-sm p-3 px-3 rounded-4">
             <div id="carSlider" class="carousel slide mb-2 rounded-4 overflow-hidden shadow-sm position-relative" data-bs-ride="carousel" data-bs-touch="true">
                 @if ($fotos->count() > 1)
@@ -140,26 +153,75 @@
             </p>
         </section>
 
-        <form id="form-pilih-mobil" action="{{ route('customer.pilih-tanggal') }}" method="get"
-            @if (! $dapatDipesan) onsubmit="return false;" @endif>
+        <form id="form-pilih-mobil" action="{{ route('customer.ketersediaan-mobil') }}" method="get"
+            @if (! $bisaLanjut) onsubmit="return false;" @endif>
             <input type="hidden" name="id" id="input-id-mobil" value="{{ $mobil?->car_id ?? '' }}">
-            @if (filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null))
+            @if ($tanggalMulaiTerpilih)
                 <input type="hidden" name="tanggal-mulai" value="{{ $tanggalMulai }}">
                 <input type="hidden" name="tanggal-selesai" value="{{ $tanggalSelesai }}">
             @endif
             <div class="fixed-bottom bg-white py-3 px-3 border-top shadow-sm">
                 <div class="container p-0">
-                    <button type="submit" @disabled(! $dapatDipesan)
+                    <button type="submit" @disabled(! $bisaLanjut)
                         class="btn text-white w-100 py-3 rounded-1 fw-bold d-flex align-items-center justify-content-center gap-2"
-                        style="background-color: {{ $dapatDipesan ? '#0b1d33' : '#9aa4b1' }};"> {{ $dapatDipesan ? 'Pilih Car' : 'Tidak Tersedia' }}
+                        style="background-color: {{ $bisaLanjut ? '#0b1d33' : '#9aa4b1' }};"> {{ $dapatDipesan ? 'Pilih Car' : 'Tidak Tersedia' }}
                         <img src="{{ asset('img/detail mobil/panah-kanan.svg') }}" alt="lanjut" width="18"
                             height="18" />
                     </button>
-                    @if (! $dapatDipesan)
+                    @if (! $tanggalMulaiTerpilih)
+                        <p class="text-center text-secondary small mt-2 mb-0">
+                            Pilih tanggal di katalog terlebih dahulu.
+                            <a href="{{ route('customer.katalog') }}" class="fw-semibold text-decoration-none" style="color: #0b1d33;">Ke katalog</a>
+                        </p>
+                    @elseif (! $dapatDipesan)
                         <p class="text-center text-danger small mt-2 mb-0">Mobil tidak tersedia untuk tanggal yang dipilih.</p>
                     @endif
                 </div>
             </div>
         </form>
+
+        @if (session('modal_tidak_tersedia'))
+            @php($modal = session('modal_tidak_tersedia'))
+            <div class="modal fade" id="modalTidakTersedia" tabindex="-1" aria-labelledby="modalTidakTersediaLabel"
+                aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content rounded-4 border-0">
+                        <div class="modal-header border-0 pb-0">
+                            <h5 class="modal-title fw-bold" id="modalTidakTersediaLabel">Car Tidak Tersedia</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body pt-2">
+                            <p class="text-secondary mb-1">
+                                {{ $modal['nama_mobil'] ?? 'Mobil ini' }} tidak tersedia pada tanggal
+                                {{ $modal['tanggal_mulai'] ?? '-' }} sampai {{ $modal['tanggal_selesai'] ?? '-' }}.
+                            </p>
+                            <p class="text-secondary small mb-0">Silakan ganti tanggal sewa atau pilih mobil lain.</p>
+                        </div>
+                        <div class="modal-footer border-0 pt-0 d-grid gap-2">
+                            <a href="{{ route('customer.katalog') }}" class="btn text-white py-3 rounded-pill fw-bold"
+                                style="background-color: #0b1d33;">
+                                Ganti Tanggal
+                            </a>
+                            <a href="{{ route('customer.katalog') }}"
+                                class="btn btn-outline-dark py-3 rounded-1 fw-bold"
+                                style="border-color: #0b1d33; color: #0b1d33;">
+                                Ganti Car
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
     </main>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modal = document.getElementById('modalTidakTersedia');
+            if (modal && typeof bootstrap !== 'undefined') {
+                new bootstrap.Modal(modal).show();
+            }
+        });
+    </script>
+@endpush

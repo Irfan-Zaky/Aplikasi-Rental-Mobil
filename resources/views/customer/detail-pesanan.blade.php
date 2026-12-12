@@ -57,7 +57,12 @@
             <p class="text-muted small mb-1 fw-medium">Kode Booking</p>
             <h5 id="info-booking" class="text-dark fw-bold m-0">{{ data_get($pesanan, 'kode_booking', '-') }}</h5>
             <p class="text-muted small mb-1 mt-3 fw-medium">Nomor Invoice</p>
-            <h6 id="info-invoice" class="text-dark fw-bold m-0">{{ data_get($pesanan, 'invoice', '-') }}</h6>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <h6 id="info-invoice" class="text-dark fw-bold m-0">{{ data_get($pesanan, 'invoice', '-') }}</h6>
+                @if (data_get($pesanan, 'invoice_url'))
+                    <a href="{{ data_get($pesanan, 'invoice_url') }}" class="small fw-semibold text-decoration-none">Lihat Invoice</a>
+                @endif
+            </div>
         </section>
 
         <section aria-label="Informasi Pesanan" class="card border-0 shadow-sm rounded-4 p-3 my-3">

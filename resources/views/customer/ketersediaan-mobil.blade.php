@@ -5,20 +5,20 @@
 @section('content')
     @php
         $mobil = $mobil ?? null;
-        $queryTanggal = http_build_query([
-            'id' => $mobil?->car_id ?? '',
-            'tanggal-mulai' => $tanggalMulai ?? '',
-            'tanggal-selesai' => $tanggalSelesai ?? '',
+        $queryTanggal = array_filter([
+            'tanggal-mulai' => $tanggalMulai ?? null,
+            'tanggal-selesai' => $tanggalSelesai ?? null,
         ]);
+        $urlDetail = $mobil ? route('customer.detail-mobil', array_merge(['mobil' => $mobil->car_id], $queryTanggal)) : route('customer.katalog');
     @endphp
 
     <nav class="navbar bg-white py-3 border-bottom">
         <div class="container-fluid position-relative d-flex justify-content-center align-items-center px-3">
-            <a id="btn-kembali" href="{{ route('customer.pilih-tanggal').'?'.$queryTanggal }}"
-                aria-label="Kembali ke Pilih Tanggal"
+            <a id="btn-kembali" href="{{ $urlDetail }}"
+                aria-label="Kembali ke Detail Car"
                 class="position-absolute start-0 ms-3 d-flex align-items-center justify-content-center rounded-circle bg-light text-decoration-none text-dark fw-bold fs-3 pb-1"
                 style="width: 40px; height: 40px; color: #0b1d33;">&lsaquo;</a>
-            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Detail Layanan</h2>
+            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Ketersediaan Car</h2>
         </div>
     </nav>
 
@@ -91,7 +91,7 @@
         <div class="container my-4 pb-5">
             <div class="row g-3">
                 <div class="col-6">
-                    <a id="btn-ganti-tanggal" href="{{ route('customer.pilih-tanggal').'?'.$queryTanggal }}"
+                    <a id="btn-ganti-tanggal" href="{{ route('customer.katalog') }}"
                         class="btn btn-outline-secondary w-100 py-3 rounded-1 fw-bold"
                         style="border-color: #0b1d33; color: #0b1d33;">
                         Ganti Tanggal
@@ -99,7 +99,7 @@
                 </div>
 
                 <div class="col-6">
-                    <a href="{{ url('/customer/katalog') }}"
+                    <a href="{{ route('customer.katalog') }}"
                         class="btn btn-outline-secondary w-100 py-3 rounded-1 fw-bold"
                         style="border-color: #0b1d33; color: #0b1d33;">
                         Ganti Car

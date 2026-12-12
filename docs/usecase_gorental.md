@@ -205,9 +205,9 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 2. Customer mencari dan memfilter berdasarkan **merek, jenis, harga sewa, dan rentang tanggal sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog. Rentang tanggal diterapkan lewat tombol **Terapkan**; tombol **Hapus** mengosongkan pilihan tanggal.
 3. Bila rentang tanggal dipilih, mobil yang lolos filter lain **tetap ditampilkan**. Mobil yang tidak tersedia untuk rentang itu diberi badge `Disewa` (bila terbooking rental pemblokir), `Perbaikan`, atau `Nonaktif` sesuai kondisinya, dan aksi booking (`Pilih Car`) dinonaktifkan. Status badge mengikuti ketersediaan rentang, bukan `car.status`.
 4. Tanpa filter tanggal, badge pada kartu menampilkan **status operasional saat ini** (`car.status`). Status ini bukan ketersediaan tanggal: mobil yang sudah dibooking untuk tanggal tertentu tetap berbadge `Tersedia` hari ini.
-5. Tanggal yang dipilih diteruskan ke halaman detail dan pemilih tanggal agar customer tidak perlu memilih ulang.
-6. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status.
-7. Customer menekan Pilih Mobil → F004.
+5. Tanggal yang dipilih diteruskan ke halaman detail agar customer tidak perlu memilih ulang.
+6. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status, dan rentang tanggal yang dipilih (bila ada).
+7. Customer menekan Pilih Mobil. Bila tanggal belum dipilih, tombol Pilih Mobil dinonaktifkan dan customer diarahkan memilih tanggal di katalog terlebih dahulu. Bila tanggal sudah dipilih, sistem melanjutkan ke C-08 Cek Ketersediaan (F004).
 
 **Alternatif:** mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil yang terbooking pada rentang tanggal terpilih tetap tampil dengan badge `Disewa` dan tombol Pilih Mobil dinonaktifkan. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
 
@@ -242,13 +242,13 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 ### F004 — Memesan Mobil
 
 - **Aktor:** Customer
-- **Layar:** C-07 sampai C-13
+- **Layar:** C-06, C-08 sampai C-13
 - **Hasil:** rental berstatus `Menunggu Pembayaran`, customer diarahkan ke F005.
 
 Urutan wajib:
 
-1. **C-07 Pilih Tanggal:** customer memilih tanggal mulai dan selesai. Tampilkan durasi dan estimasi biaya (aturan 3.2).
-2. **C-08 Cek Ketersediaan:** sistem memeriksa aturan 3.1. Tersedia → Lanjutkan. Tidak tersedia → modal S-01 (Ganti Tanggal / Ganti Mobil).
+1. **C-05/C-06 Pilih Tanggal & Mobil:** customer memilih rentang tanggal di katalog (F002), lalu membuka detail mobil. Tanggal yang dipilih diteruskan ke detail mobil. Jika customer menekan Pilih Car tanpa tanggal, tombol dinonaktifkan dan customer diminta memilih tanggal di katalog terlebih dahulu.
+2. **C-08 Cek Ketersediaan:** dari detail mobil, customer menekan Pilih Car. Sistem memvalidasi tanggal dan memeriksa aturan 3.1. Tersedia → tampilkan hasil ketersediaan lalu Lanjutkan. Tidak tersedia → tampilkan modal S-01 di detail mobil (Ganti Tanggal / Ganti Mobil; Ganti Tanggal mengarah ke katalog).
 3. **C-09 Syarat & Ketentuan:** customer wajib mencentang persetujuan. Tanpa centang, tombol Setuju & Lanjut nonaktif (S-02).
 4. **C-10 Pilih Layanan:** Dengan Sopir atau Lepas Kunci (`rental.self_driver`).
 5. **C-11 Detail Layanan:**

@@ -164,12 +164,17 @@ class CustomerController extends Controller
             default => null,
         };
 
+        $tautanInvoice = filled($rental->invoice_number)
+            ? route('customer.invoice', ['id' => $rental->rental_id])
+            : null;
+
         $pesanan = (object) [
             'id' => $rental->rental_id,
             'tahap' => $tahap,
             'kode' => $kodeBooking,
             'kode_booking' => $kodeBooking,
             'invoice' => $invoice,
+            'invoice_url' => $tautanInvoice,
             'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
             'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
             'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
@@ -188,6 +193,47 @@ class CustomerController extends Controller
         return view('customer.detail-pesanan', [
             'pesanan' => $pesanan,
             'rental' => $rental,
+        ]);
+    }
+
+    /**
+     * Menampilkan invoice untuk rental milik customer.
+     *
+     * Invoice hanya tersedia setelah admin mengonfirmasi pembayaran (F006),
+     * yaitu saat nomor invoice sudah terbit pada rental.
+     */
+    public function invoice(Request $request): View
+    {
+        $id = $request->query('id');
+
+        $rental = $request->user()
+            ->rentals()
+            ->with(['mobil', 'addOn', 'payments'])
+            ->findOrFail($id);
+
+        abort_unless(filled($rental->invoice_number), 404);
+
+        $paymentSewa = $rental->payments->firstWhere('type', PaymentType::Sewa);
+        $driverFee = (int) ($rental->addOn?->driver_fee ?? 0);
+
+        return view('customer.invoice', [
+            'invoice' => [
+                'status' => 'Lunas',
+                'total' => $this->rupiah($rental->total_rental),
+                'nomor_invoice' => $rental->invoice_number,
+                'metode' => $paymentSewa?->method?->value ?? '-',
+                'kode_booking' => $rental->booking_code ?? '-',
+                'nama_customer' => $rental->customer_name,
+                'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
+                'tanggal_sewa' => $rental->start_date->translatedFormat('d M Y').' - '.$rental->end_date->translatedFormat('d M Y'),
+                'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
+                'durasi' => $rental->duration,
+                'harga_per_hari' => $this->rupiah($rental->price_per_day),
+                'subtotal' => $this->rupiah($rental->subtotal),
+                'biaya_tambahan_label' => 'Biaya sopir',
+                'biaya_tambahan' => $driverFee > 0 ? $this->rupiah($driverFee) : null,
+                'kembali_url' => route('customer.detail-pesanan', ['id' => $rental->rental_id]),
+            ],
         ]);
     }
 
@@ -260,5 +306,10 @@ class CustomerController extends Controller
         $user->save();
 
         return redirect()->route('customer.profil')->with('status', 'profil-updated');
+    }
+
+    private function rupiah(int $amount): string
+    {
+        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 }
