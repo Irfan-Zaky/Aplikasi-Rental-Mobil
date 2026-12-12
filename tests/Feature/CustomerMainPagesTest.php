@@ -694,4 +694,34 @@ class CustomerMainPagesTest extends TestCase
             ->get(route('customer.invoice', ['id' => $rental->rental_id]))
             ->assertNotFound();
     }
+
+    public function test_detail_pesanan_tidak_menampilkan_tautan_pembayaran_saat_rental_sudah_dikonfirmasi(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::PembayaranBerhasil,
+            'booking_code' => 'BK-ABC123',
+            'invoice_number' => 'INV-2026-0001',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $payment = $rental->payments()->create([
+            'type' => PaymentType::Sewa,
+            'method' => PaymentMethod::QRIS,
+            'amount' => $rental->total_rental,
+            'status' => PaymentStatus::Berhasil,
+            'paid_at' => '2026-11-24 10:00:00',
+        ]);
+        $payment->qris()->create([
+            'qr_ref' => 'QR-TEST-0001',
+            'qr_code' => 'https://example.test/qris.png',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Lihat Invoice')
+            ->assertDontSee('Lihat Pembayaran');
+    }
 }

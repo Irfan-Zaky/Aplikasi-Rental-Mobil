@@ -156,9 +156,11 @@ class CustomerController extends Controller
 
         $tautanPembayaran = match ($paymentSewa?->method) {
             PaymentMethod::QRIS => $paymentSewa?->qris?->qr_code
+                && in_array($rental->status, [RentalStatus::MenungguPembayaran, RentalStatus::MenungguVerifikasi], true)
                 ? route('customer.pembayaran-qris', ['id' => $rental->rental_id])
                 : null,
             PaymentMethod::Tunai => $paymentSewa?->cash?->payment_code
+                && $rental->status === RentalStatus::MenungguPembayaran
                 ? route('customer.pembayaran-tunai', ['id' => $rental->rental_id])
                 : null,
             default => null,
