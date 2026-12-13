@@ -82,7 +82,7 @@ Status pemblokir: `Menunggu Pembayaran` (hanya bila `expires_at > now()`), `Menu
 
 Status `Disewa` **tidak** memblokir tanggal lain. Hanya informasi badge.
 
-Badge katalog: `Tersedia`, `Disewa`, `Perbaikan`, dan `Nonaktif` (bila jadwal nonaktif masuk rentang tanggal). Mobil yang terbooking untuk rentang terpilih **tetap tampil** dengan badge `Disewa` dan tidak bisa dipesan. Mobil `Perbaikan` tampil dengan badge terkait dan tidak bisa dipesan. Mobil `Nonaktif` tidak tampil di katalog dan tidak bisa dipesan.
+Badge katalog tanpa filter tanggal mengikuti status operasional: `Tersedia`, `Disewa`, dan `Perbaikan`. Mobil `Nonaktif` tidak tampil di katalog dan tidak bisa dipesan. Saat rentang tanggal diterapkan, katalog hanya memuat mobil yang **dapat dipesan** untuk rentang itu (aturan 3.1) dengan badge `Tersedia`; mobil terbooking, `Perbaikan`, dan yang dijadwalkan nonaktif pada rentang tersebut tidak ditampilkan.
 
 ### 3.2 Durasi dan harga
 
@@ -203,13 +203,13 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 
 1. Customer membuka katalog. Sistem menampilkan daftar mobil berstatus bukan `Nonaktif`, foto utama, harga/hari, badge status.
 2. Customer mencari dan memfilter berdasarkan **merek, jenis, harga sewa, dan rentang tanggal sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog. Rentang tanggal diterapkan lewat tombol **Terapkan**; tombol **Hapus** mengosongkan pilihan tanggal.
-3. Bila rentang tanggal dipilih, mobil yang lolos filter lain **tetap ditampilkan**. Mobil yang tidak tersedia untuk rentang itu diberi badge `Disewa` (bila terbooking rental pemblokir), `Perbaikan`, atau `Nonaktif` sesuai kondisinya, dan aksi booking (`Pilih Car`) dinonaktifkan. Status badge mengikuti ketersediaan rentang, bukan `car.status`.
-4. Tanpa filter tanggal, badge pada kartu menampilkan **status operasional saat ini** (`car.status`). Status ini bukan ketersediaan tanggal: mobil yang sudah dibooking untuk tanggal tertentu tetap berbadge `Tersedia` hari ini.
+3. Bila rentang tanggal dipilih, katalog hanya menampilkan mobil yang **dapat dipesan** untuk rentang itu (aturan 3.1). Mobil yang terbooking rental pemblokir, `Perbaikan`, atau dijadwalkan nonaktif pada rentang tersebut tidak ditampilkan. Badge pada kartu menunjukkan `Tersedia` untuk rentang yang dipilih.
+4. Tanpa filter tanggal, badge pada kartu menampilkan **status operasional saat ini** (`car.status`): `Tersedia`, `Disewa`, atau `Perbaikan`. Status ini bukan ketersediaan tanggal: mobil yang sudah dibooking untuk tanggal tertentu tetap berbadge `Tersedia` hari ini.
 5. Tanggal yang dipilih diteruskan ke halaman detail agar customer tidak perlu memilih ulang.
 6. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status, dan rentang tanggal yang dipilih (bila ada).
 7. Customer menekan Pilih Mobil. Bila tanggal belum dipilih, tombol Pilih Mobil dinonaktifkan dan customer diarahkan memilih tanggal di katalog terlebih dahulu. Bila tanggal sudah dipilih, sistem melanjutkan ke C-08 Cek Ketersediaan (F004).
 
-**Alternatif:** mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil yang terbooking pada rentang tanggal terpilih tetap tampil dengan badge `Disewa` dan tombol Pilih Mobil dinonaktifkan. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
+**Alternatif:** tanpa filter tanggal, mobil `Perbaikan` tampil dengan badge terkait dan **tombol Pilih Mobil dinonaktifkan**. Mobil `Nonaktif` dan mobil dengan `deleted_at` tidak tampil; halaman detail mobil `Nonaktif` tidak dapat diakses.
 
 ### F003 — Mengelola Katalog Mobil
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Car;
-use App\Models\Rental;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -13,9 +12,9 @@ use Throwable;
 /**
  * Menampilkan katalog mobil beserta filter tanggal, merek, jenis, dan harga.
  *
- * Catatan penting: mobil yang sudah terbooking TIDAK dihapus dari hasil query.
- * Controller hanya mengirim daftar `carIdsTerboking`; Blade yang memberi badge
- * "Disewa" dan menonaktifkan tombol pilih untuk mobil tersebut.
+ * Tanpa filter tanggal, katalog memuat mobil Tersedia, Disewa, dan Perbaikan.
+ * Bila rentang tanggal diterapkan, query dibatasi ke mobil yang benar-benar
+ * dapat dipesan untuk rentang itu (aturan 3.1).
  */
 class KatalogController extends Controller
 {
@@ -32,8 +31,12 @@ class KatalogController extends Controller
         );
 
         // Filter teks dan harga hanya mempersempit daftar mobil.
-        // Filter tanggal TIDAK menghapus mobil; hasilnya dipakai untuk badge di view.
+        // Filter tanggal juga membatasi hasil ke mobil yang dapat dipesan pada rentang itu.
         $carsQuery = Car::query()->tampilDiKatalog();
+
+        if ($rentangTanggal !== null) {
+            $carsQuery->tersediaUntuk($rentangTanggal[0], $rentangTanggal[1]);
+        }
 
         $cars = $carsQuery
             ->with('fotoUtama')
@@ -56,12 +59,6 @@ class KatalogController extends Controller
             ->when($hargaMax !== null, fn (Builder $q) => $q->where('harga_sewa', '<=', $hargaMax))
             ->latest()
             ->get();
-
-        // Hanya mencari ID mobil yang tanggalnya bentrok, bukan membuang baris mobilnya.
-        // Dengan begitu card tetap tampil dan bisa diberi keterangan "Disewa".
-        $carIdsTerboking = $rentangTanggal !== null
-            ? $this->carIdsTerboking($cars->pluck('car_id')->all(), $rentangTanggal[0], $rentangTanggal[1])
-            : [];
 
         // Daftar merek dan jenis untuk mengisi dropdown filter.
         $daftarMerk = Car::query()
@@ -95,7 +92,6 @@ class KatalogController extends Controller
             'selectedJenis' => $jenis,
             'hargaMin' => $hargaMin,
             'hargaMax' => $hargaMax,
-            'carIdsTerboking' => $carIdsTerboking,
             'tanggalMulai' => $rentangTanggal !== null ? $rentangTanggal[0]->toDateString() : '',
             'tanggalSelesai' => $rentangTanggal !== null ? $rentangTanggal[1]->toDateString() : '',
             'labelRentangTanggal' => $rentangTanggal !== null
@@ -108,32 +104,6 @@ class KatalogController extends Controller
                 || $hargaMax !== null
                 || $rentangTanggal !== null,
         ]);
-    }
-
-    /**
-     * Mengembalikan ID mobil yang punya rental pemblokir pada rentang tanggal.
-     *
-     * Rental dianggap memblokir bila statusnya Menunggu Verifikasi, Pembayaran
-     * Berhasil, Berjalan, Terlambat, atau Menunggu Pembayaran yang belum kedaluwarsa.
-     *
-     * @param  list<int>  $carIds
-     * @return list<int>
-     */
-    private function carIdsTerboking(array $carIds, Carbon $mulai, Carbon $selesai): array
-    {
-        if ($carIds === []) {
-            return [];
-        }
-
-        return Rental::query()
-            ->whereIn('car_id', $carIds)
-            ->beririsan($mulai, $selesai)
-            ->pemblokir()
-            ->pluck('car_id')
-            ->map(static fn ($carId): int => (int) $carId)
-            ->unique()
-            ->values()
-            ->all();
     }
 
     /**

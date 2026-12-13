@@ -286,30 +286,19 @@
                 </div>
 
                 <div id="daftar-mobil">
+                    @php
+                        $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+                    @endphp
+
                     @forelse ($cars as $mobil)
                         @php
-                            // Card tidak dihapus saat terbooking; variabel ini hanya menentukan badge
-                            // dan apakah link "Pilih Car" boleh aktif.
                             $fotoUtama = data_get($mobil, 'fotoUtama.path_foto');
                             $srcFoto = $fotoUtama ? asset('storage/'.$fotoUtama) : asset('img/foto-mobil-kecil.png');
-                            $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
-                            // $carIdsTerboking berasal dari Rental::beririsan()->pemblokir() di controller.
-                            $terboking = $adaFilterTanggal && in_array($mobil->car_id, $carIdsTerboking ?? [], true);
+                            // Saat filter tanggal aktif, query sudah hanya memuat mobil yang dapat dipesan.
+                            // Tanpa filter tanggal, mobil Perbaikan tetap tampil namun tidak bisa dipilih.
                             $dalamPerbaikan = $mobil->status === \App\Enums\CarStatus::Perbaikan->value;
-                            $jadwalNonaktif = $adaFilterTanggal
-                                && $mobil->nonaktif_at !== null
-                                && $mobil->nonaktif_at->lessThanOrEqualTo(\Carbon\Carbon::parse($tanggalSelesai)->endOfDay());
-                            $dapatDipesan = ! $dalamPerbaikan && ! ($adaFilterTanggal && ($terboking || $jadwalNonaktif));
-
-                            if ($adaFilterTanggal) {
-                                // Saat filter tanggal aktif, badge menunjukkan ketersediaan pada rentang itu.
-                                $labelStatus = $terboking
-                                    ? 'Disewa'
-                                    : ($dalamPerbaikan ? 'Perbaikan' : ($jadwalNonaktif ? 'Nonaktif' : 'Tersedia'));
-                            } else {
-                                // Tanpa filter tanggal, badge menunjukkan status operasional mobil saat ini.
-                                $labelStatus = $mobil->status ?? 'Tersedia';
-                            }
+                            $dapatDipesan = ! $dalamPerbaikan;
+                            $labelStatus = $adaFilterTanggal ? 'Tersedia' : ($mobil->status ?? 'Tersedia');
 
                             $kelasStatus = match ($labelStatus) {
                                 'Disewa' => 'bg-primary-subtle text-primary',
@@ -340,13 +329,9 @@
                                         {{ number_format($mobil->harga_sewa ?? 0, 0, ',', '.') }} / hari</p>
                                     <span
                                         class="badge rounded-pill {{ $kelasStatus }} fw-medium px-3 py-1"
-                                        title="{{ $adaFilterTanggal ? 'Status untuk rentang tanggal yang dipilih' : 'Status operasional saat ini, bukan ketersediaan tanggal' }}">{{ $labelStatus }}</span>
-                                    @if ($adaFilterTanggal && $terboking)
-                                        <small class="text-danger d-block mt-1">Tidak tersedia untuk tanggal ini</small>
-                                    @elseif ($dalamPerbaikan)
+                                        title="{{ $adaFilterTanggal ? 'Tersedia untuk rentang tanggal yang dipilih' : 'Status operasional saat ini, bukan ketersediaan tanggal' }}">{{ $labelStatus }}</span>
+                                    @if ($dalamPerbaikan)
                                         <small class="text-warning d-block mt-1">Sedang dalam perbaikan</small>
-                                    @elseif ($adaFilterTanggal && $jadwalNonaktif)
-                                        <small class="text-danger d-block mt-1">Dijadwalkan nonaktif pada rentang ini</small>
                                     @elseif ($adaFilterTanggal)
                                         <small class="text-muted d-block mt-1">untuk {{ $labelRentangTanggal }}</small>
                                     @else
@@ -358,7 +343,9 @@
                         </article>
                     @empty
                         <article class="card border-0 rounded-4 shadow-sm p-4 mb-3 bg-white text-center text-muted">
-                            <p class="mb-0 small">Belum ada mobil tersedia dengan filter tersebut.</p>
+                            <p class="mb-0 small">
+                                {{ $adaFilterTanggal ? 'Belum ada mobil yang tersedia untuk tanggal yang dipilih.' : 'Belum ada mobil tersedia dengan filter tersebut.' }}
+                            </p>
                             <small class="text-muted d-block mt-1">Coba gunakan kata kunci lain atau reset filter.</small>
                         </article>
                     @endforelse

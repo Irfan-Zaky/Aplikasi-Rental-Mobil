@@ -110,7 +110,7 @@ it('rejects direct booking steps for an inactive car', function (Closure $url) {
     ])],
 ]);
 
-it('keeps a booked car in the catalog with a Disewa badge and disables booking', function () {
+it('hides a booked car from the catalog when a date range is applied', function () {
     $this->travelTo('2026-12-01 09:00:00');
 
     $customer = Account::factory()->create();
@@ -138,12 +138,10 @@ it('keeps a booked car in the catalog with a Disewa badge and disables booking',
         ]))
         ->assertOk()
         ->assertSee('Avanza Bebas')
-        ->assertSee('Avanza Terboking')
-        ->assertSee('Disewa')
-        ->assertSee('Tidak tersedia untuk tanggal ini')
+        ->assertDontSee('Avanza Terboking')
         ->assertSee('data-tersedia="1"', false)
-        ->assertSee('data-tersedia="0"', false)
-        ->assertDontSee('href="'.route('customer.detail-mobil', $terboking->car_id), false);
+        ->assertDontSee('data-tersedia="0"', false)
+        ->assertDontSee('Tidak tersedia untuk tanggal ini');
 });
 
 it('shows an explicit apply button and reset link for the catalog date range', function () {
@@ -239,7 +237,7 @@ it('ignores an invalid catalog date range', function () {
         ->assertSee('data-tersedia="1"', false);
 });
 
-it('keeps cars under repair visible but disabled when the catalog is filtered by date', function () {
+it('keeps cars under repair visible without a date filter but hides them when dates are applied', function () {
     $this->travelTo('2026-12-01 09:00:00');
 
     $customer = Account::factory()->create();
@@ -252,7 +250,8 @@ it('keeps cars under repair visible but disabled when the catalog is filtered by
         ->get(route('customer.katalog'))
         ->assertOk()
         ->assertSee('Avanza Perbaikan Tanggal')
-        ->assertSee('Sedang dalam perbaikan');
+        ->assertSee('Sedang dalam perbaikan')
+        ->assertSee('data-tersedia="0"', false);
 
     $this->actingAs($customer)
         ->get(route('customer.katalog', [
@@ -260,10 +259,28 @@ it('keeps cars under repair visible but disabled when the catalog is filtered by
             'tanggal_selesai' => '2026-12-08',
         ]))
         ->assertOk()
-        ->assertSee('Avanza Perbaikan Tanggal')
-        ->assertSee('Perbaikan')
-        ->assertSee('Sedang dalam perbaikan')
-        ->assertSee('data-tersedia="0"', false);
+        ->assertDontSee('Avanza Perbaikan Tanggal')
+        ->assertDontSee('data-tersedia="0"', false);
+});
+
+it('hides a car scheduled to be inactive within the selected date range', function () {
+    $this->travelTo('2026-12-01 09:00:00');
+
+    $customer = Account::factory()->create();
+    Car::factory()->create([
+        'nama_mobil' => 'Avanza Jadwal Nonaktif Rentang',
+        'status' => CarStatus::Tersedia->value,
+        'nonaktif_at' => '2026-12-07 00:00:00',
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('customer.katalog', [
+            'tanggal_mulai' => '2026-12-06',
+            'tanggal_selesai' => '2026-12-08',
+        ]))
+        ->assertOk()
+        ->assertDontSee('Avanza Jadwal Nonaktif Rentang')
+        ->assertSee('Belum ada mobil yang tersedia untuk tanggal yang dipilih.');
 });
 
 it('disables the booking button on the detail page when the car is booked for the dates', function () {
