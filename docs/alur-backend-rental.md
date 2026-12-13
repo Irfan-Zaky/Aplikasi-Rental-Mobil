@@ -11,7 +11,7 @@ Dokumen ini menjelaskan alur kode backend aplikasi rental mobil **GoRental** unt
 1. Customer membuka katalog dan memilih rentang tanggal.
 2. Server mencari rental lain yang tanggalnya beririsan dan masih memblokir mobil.
 3. Mobil yang terbooking **tetap tampil** di katalog, tetapi mendapat badge `Disewa` dan tombol pilihnya dinonaktifkan.
-4. Customer memilih mobil, memilih tanggal, lalu server mengecek ketersediaan sekali lagi.
+4. Customer memilih mobil, lalu server mengecek ketersediaan untuk tanggal yang sudah dipilih sekali lagi.
 5. Data pemesanan disimpan dulu di **session draft** (belum masuk database): tanggal, layanan, data diri, dan path dokumen.
 6. Saat customer menekan **Konfirmasi Pemesanan**, server membuat `rental` + `add_on` + `booking_history` dalam satu transaksi database.
 7. Customer memilih QRIS atau Tunai. Server membuat `payment` dan `qris`/`cash`.
@@ -162,6 +162,7 @@ Parameter filter yang dibaca:
 - `keyword`
 - `merk`
 - `jenis`
+- `status`
 - `harga_min`, `harga_max`
 - `tanggal_mulai`, `tanggal_selesai`
 
@@ -297,33 +298,33 @@ Artinya mobil `Nonaktif` atau yang sudah di-soft-delete menghasilkan 404. Tangga
 Ketersediaan dihitung ulang di server lewat `mobilDapatDipesan()`:
 
 1. Mobil `Perbaikan` langsung tidak bisa dipesan.
-2. Kalau tanggal kosong, tombol aktif (nanti dicek lagi di langkah tanggal).
+2. Kalau tanggal kosong, `$dapatDipesan` tetap bernilai true, tetapi tombol `Pilih Car` tetap nonaktif karena view mensyaratkan tanggal sudah terpilih (`$bisaLanjut`).
 3. Tanggal diparse menjadi awal hari dan akhir hari.
 4. Kalau tanggal selesai sebelum mulai, dianggap tidak ada masalah di tahap ini; validasi sebenarnya ada di langkah berikutnya.
 5. Selain itu, panggil `$mobil->tersediaUntukRentang($start, $end)`.
 
 View `customer/detail-mobil.blade.php` memakai `$dapatDipesan` untuk:
 
-- menonaktifkan tombol `Pilih Car`,
+- menonaktifkan tombol `Pilih Car` bila mobil tidak tersedia,
+- menonaktifkan tombol `Pilih Car` bila tanggal belum dipilih,
 - menampilkan badge yang sesuai,
-- mengirim tanggal terpilih sebagai hidden input ke halaman `pilih-tanggal`.
+- mengirim tanggal terpilih sebagai hidden input ke halaman `ketersediaan-mobil`.
 
 ---
 
-### 4.3 C-07 Pilih tanggal
+### 4.3 C-07 Pilih tanggal (di katalog)
 
-**Route:** `GET /customer/pilih-tanggal?id={car_id}`
-**Controller:** `PemesananController@pilihTanggal`
+Saat ini **tidak ada halaman `pilih-tanggal` terpisah**. Customer memilih rentang tanggal langsung di form filter katalog, lalu tanggal tersebut dibawa sebagai query string `tanggal-mulai` dan `tanggal-selesai` ke halaman detail mobil.
 
-Yang terjadi:
+Alurnya:
 
-1. Ambil mobil dengan `Car::tampilDiKatalog()->findOrFail($request->integer('id'))`.
-2. Cek session draft `pemesanan_draft`.
-3. Kalau `car_id` di draft berbeda dengan mobil yang dipilih, draft di-reset.
-4. Kalau tanggal mulai dan selesai sudah ada, hitung durasi dan estimasi biaya.
-5. Tampilkan view `customer/pilih-tanggal`.
+1. Customer mengisi `tanggal_mulai` dan `tanggal_selesai` di katalog.
+2. `KatalogController@index` memvalidasi rentang lewat `rentangTanggal()`; filter yang tidak valid dianggap tidak ada.
+3. Saat card mobil dibuka, tanggal diteruskan ke `GET /customer/detail-mobil/{mobil}?tanggal-mulai=...&tanggal-selesai=...`.
+4. Halaman detail hanya mengaktifkan tombol `Pilih Car` bila tanggal sudah terpilih dan mobil tersedia untuk rentang itu.
+5. Saat tombol ditekan, form GET mengirim `id`, `tanggal-mulai`, dan `tanggal-selesai` ke `GET /customer/ketersediaan-mobil`.
 
-Durasi dihitung inklusif:
+Durasi baru dihitung di `ketersediaanCar()` secara inklusif:
 
 ```php
 $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
@@ -331,7 +332,7 @@ $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
 
 Contoh: 20 Desember sampai 22 Desember = **3 hari**, bukan 2 hari.
 
-Halaman ini belum menyimpan rental ke database. Yang disimpan nanti adalah draft session saat customer menekan lanjut.
+Halaman katalog dan detail belum menyimpan rental ke database. Penyimpanan baru terjadi saat customer menekan **Konfirmasi Pemesanan** di halaman ringkasan.
 
 ---
 
@@ -363,14 +364,14 @@ Car::query()
 ```
 
 5. Kalau tidak tersedia:
-   - redirect kembali ke `pilih-tanggal`,
+   - redirect kembali ke `detail-mobil` untuk mobil yang sama,
    - bawa tanggal yang dipilih,
    - simpan flash session `modal_tidak_tersedia`.
 6. Kalau tersedia:
    - simpan draft: `car_id`, `start_date`, `end_date`, `duration`, `price_per_day`, `subtotal`,
    - tampilkan view `customer/ketersediaan-mobil`.
 
-Modal S-01 di view `pilih-tanggal.blade.php` membaca `$modalTidakTersedia`; tombolnya mengarahkan customer untuk ganti tanggal atau ganti mobil.
+Modal S-01 ada di view `detail-mobil.blade.php` dan membaca flash session `modal_tidak_tersedia`; tombolnya mengarahkan customer kembali ke katalog untuk ganti tanggal atau ganti mobil.
 
 Sampai tahap ini, **belum ada baris di tabel `rental`**. Semua masih di session.
 
@@ -935,7 +936,7 @@ Hasil akhir konfirmasi:
 - `rental.booking_code` terbit
 - `rental.invoice_number` dan `invoice_issued_at` terbit
 - `booking_history` bertambah satu baris
-- Customer bisa melihat kode booking dan invoice di halaman riwayat/detail pesanan
+- Customer bisa melihat kode booking dan invoice di halaman detail pesanan, lalu membuka invoice lewat `GET /customer/invoice?id={rental_id}` setelah `invoice_number` terbit
 
 Klik ganda aman: request kedua tidak lagi menemukan payment `Sewa` yang aktif, sehingga ditolak `409` dan kode booking/invoice tidak terbit dua kali.
 
@@ -1059,7 +1060,6 @@ Semua perubahan `rental.status` wajib lewat `$rental->transitionTo()`. Method in
 |---|---|---|---|
 | GET | `/customer/katalog` | `KatalogController@index` | Katalog + filter tanggal/harga/merek. |
 | GET | `/customer/detail-mobil/{mobil}` | `PemesananController@detailCar` | Detail mobil + cek ketersediaan. |
-| GET | `/customer/pilih-tanggal` | `PemesananController@pilihTanggal` | Pilih tanggal, hitung durasi. |
 | GET | `/customer/ketersediaan-mobil` | `PemesananController@ketersediaanCar` | Cek ketersediaan dan simpan draft. |
 | GET/POST | `/customer/syarat-dan-ketentuan` | `syarat()`, `syaratStore()` | Persetujuan syarat. |
 | POST | `/customer/pilihan-layanan` | `pilihanLayananStore()` | Dengan sopir / lepas kunci. |
@@ -1232,7 +1232,6 @@ Kalau baru pertama kali membuka proyek ini, baca dengan urutan ini:
 5. `resources/views/customer/katalog.blade.php` — lihat bagaimana badge dihitung.
 6. `app/Http/Controllers/PemesananController.php` — baca method berurutan:
    - `detailCar()`
-   - `pilihTanggal()`
    - `ketersediaanCar()`
    - `syaratStore()`
    - `pilihanLayananStore()`
