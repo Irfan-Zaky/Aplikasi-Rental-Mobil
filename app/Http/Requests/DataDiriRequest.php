@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Validasi form data diri + dokumen verifikasi (C-12).
@@ -24,6 +25,10 @@ class DataDiriRequest extends FormRequest
     /**
      * Aturan validasi data diri dan dokumen.
      *
+     * Dokumen hanya wajib bila draft belum menyimpan file yang valid. Saat
+     * customer kembali dari Ringkasan dan tidak memilih file baru, file lama
+     * dipakai ulang sehingga upload ulang tidak diperlukan.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -32,11 +37,36 @@ class DataDiriRequest extends FormRequest
             'nama_lengkap' => ['required', 'string', 'max:100'],
             'nomor_hp' => ['required', 'string', 'max:15'],
             'nik' => ['required', 'digits:16'],
-            // max:2048 pada file dihitung dalam kilobyte.
-            'foto_ktp' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'foto_sim' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'swafoto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foto_ktp' => $this->aturanDokumen('customer.foto_ktp'),
+            'foto_sim' => $this->aturanDokumen('customer.foto_sim'),
+            'swafoto' => $this->aturanDokumen('customer.swafoto'),
         ];
+    }
+
+    /**
+     * Aturan satu berkas dokumen, wajib hanya bila draft belum punya file valid.
+     *
+     * @return array<int, string>
+     */
+    private function aturanDokumen(string $kunciDraft): array
+    {
+        return [
+            // max:2048 pada file dihitung dalam kilobyte.
+            $this->adaDokumenDraft($kunciDraft) ? 'nullable' : 'required',
+            'image',
+            'mimes:jpg,jpeg,png,webp',
+            'max:2048',
+        ];
+    }
+
+    /**
+     * Memastikan draft benar-benar menyimpan file yang masih ada di disk.
+     */
+    private function adaDokumenDraft(string $kunciDraft): bool
+    {
+        $path = $this->session()->get('pemesanan_draft.'.$kunciDraft);
+
+        return filled($path) && Storage::disk('local')->exists($path);
     }
 
     /**

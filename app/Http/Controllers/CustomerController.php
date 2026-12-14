@@ -144,15 +144,21 @@ class CustomerController extends Controller
             RentalStatus::Dibatalkan => 1,
         };
 
-        $total = $rental->total_rental + ($rental->late_fee ?? 0);
+        $lateFee = $rental->late_fee ?? 0;
+        $driverFee = (int) ($rental->addOn?->driver_fee ?? 0);
+        $total = $rental->total_rental + $lateFee;
         $paymentSewa = $rental->payments->firstWhere('type', PaymentType::Sewa);
 
+        $dibatalkan = $rental->status === RentalStatus::Dibatalkan;
+
+        // Pesanan yang dibatalkan tidak lagi menunggu konfirmasi admin. Bila kode
+        // booking/invoice sempat terbit sebelum pembatalan, tetap ditampilkan.
         $kodeBooking = filled($rental->booking_code)
             ? $rental->booking_code
-            : 'Menunggu konfirmasi pembayaran';
+            : ($dibatalkan ? '-' : 'Menunggu konfirmasi pembayaran');
         $invoice = filled($rental->invoice_number)
             ? $rental->invoice_number
-            : 'Menunggu konfirmasi pembayaran';
+            : ($dibatalkan ? '-' : 'Menunggu konfirmasi pembayaran');
 
         $tautanPembayaran = match ($paymentSewa?->method) {
             PaymentMethod::QRIS => $paymentSewa?->qris?->qr_code
@@ -185,11 +191,17 @@ class CustomerController extends Controller
                 : 'Ambil di garasi',
             'nama_customer' => $rental->customer_name,
             'nomor_hp' => $rental->customer_phone,
-            'total_biaya' => 'Rp '.number_format($total, 0, ',', '.'),
+            'subtotal' => $this->rupiah($rental->subtotal),
+            'biaya_sopir' => $driverFee > 0 ? $this->rupiah($driverFee) : null,
+            'denda' => $lateFee > 0 ? $this->rupiah($lateFee) : null,
+            'total_biaya' => $this->rupiah($total),
             'status' => $rental->status->value,
             'metode' => $paymentSewa?->method?->value ?? '-',
             'status_pembayaran' => $paymentSewa?->status?->value ?? '-',
             'tautan_pembayaran' => $tautanPembayaran,
+            'dibatalkan' => $dibatalkan,
+            'cancel_reason' => $rental->cancel_reason,
+            'cancelled_at' => $rental->cancelled_at?->timezone('Asia/Jakarta')->translatedFormat('d M Y · H.i'),
         ];
 
         return view('customer.detail-pesanan', [
@@ -217,11 +229,12 @@ class CustomerController extends Controller
 
         $paymentSewa = $rental->payments->firstWhere('type', PaymentType::Sewa);
         $driverFee = (int) ($rental->addOn?->driver_fee ?? 0);
+        $lateFee = $rental->late_fee ?? 0;
 
         return view('customer.invoice', [
             'invoice' => [
                 'status' => 'Lunas',
-                'total' => $this->rupiah($rental->total_rental),
+                'total' => $this->rupiah($rental->total_rental + $lateFee),
                 'nomor_invoice' => $rental->invoice_number,
                 'metode' => $paymentSewa?->method?->value ?? '-',
                 'kode_booking' => $rental->booking_code ?? '-',
@@ -234,6 +247,7 @@ class CustomerController extends Controller
                 'subtotal' => $this->rupiah($rental->subtotal),
                 'biaya_tambahan_label' => 'Biaya sopir',
                 'biaya_tambahan' => $driverFee > 0 ? $this->rupiah($driverFee) : null,
+                'denda' => $lateFee > 0 ? $this->rupiah($lateFee) : null,
                 'kembali_url' => route('customer.detail-pesanan', ['id' => $rental->rental_id]),
             ],
         ]);

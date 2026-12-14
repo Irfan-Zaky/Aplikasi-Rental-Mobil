@@ -22,6 +22,7 @@
             'subtotal' => 'Rp 1.350.000',
             'biaya_tambahan_label' => 'Biaya antar',
             'biaya_tambahan' => 'Rp 50.000',
+            'denda' => null,
         ], (array) ($invoice ?? []));
 
         $kembaliUrl = $invoice['kembali_url'] ?? (request()->filled('id')
@@ -95,6 +96,12 @@
                 <div class="d-flex justify-content-between small">
                     <span class="text-secondary">{{ $invoice['biaya_tambahan_label'] }}</span>
                     <span class="fw-semibold">{{ $invoice['biaya_tambahan'] }}</span>
+                </div>
+            @endif
+            @if (filled($invoice['denda']))
+                <div class="d-flex justify-content-between small">
+                    <span class="text-secondary">Denda keterlambatan</span>
+                    <span class="fw-semibold">{{ $invoice['denda'] }}</span>
                 </div>
             @endif
             <hr class="my-1" />

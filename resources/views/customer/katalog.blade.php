@@ -25,7 +25,7 @@
     <nav class="navbar px-3 w-100" style="background-color: white">
         <div class="container-fluid px-2">
             <div class="w-100 px-3 py-1 d-flex align-items-center">
-                <h1 class="fw-bold m-0 fs-3" style="color: #0b1d33">Katalog Car</h1>
+                <h1 class="fw-bold m-0 fs-3" style="color: #0b1d33">Katalog Mobil</h1>
             </div>
         </div>
     </nav>
@@ -279,7 +279,7 @@
                 @endif
 
                 <div class="d-flex justify-content-between align-items-center my-3">
-                    <h2 class="fw-bold m-0 fs-5 text-dark">Car Tersedia</h2>
+                    <h2 class="fw-bold m-0 fs-5 text-dark">Mobil</h2>
                     <p id="jumlah-mobil" class="text-secondary small mb-1">
                         {{ $jumlahCar }} mobil{{ filled($labelRentangTanggal ?? null) ? ' untuk '.$labelRentangTanggal : '' }}
                     </p>

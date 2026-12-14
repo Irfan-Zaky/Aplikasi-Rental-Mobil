@@ -12,6 +12,7 @@
         $adaFotoKtp = filled($dokumenDraft['ktp'] ?? null);
         $adaFotoSim = filled($dokumenDraft['sim'] ?? null);
         $adaSwafoto = filled($dokumenDraft['selfie'] ?? null);
+        $semuaDokumenDraft = $adaFotoKtp && $adaFotoSim && $adaSwafoto;
     @endphp
 
     <nav class="navbar bg-white py-3 border-bottom">
@@ -40,7 +41,7 @@
                             <li>{{ $pesan }}</li>
                         @endforeach
                     </ul>
-                    <p class="small mb-0 mt-1">Foto yang sudah dipilih perlu diunggah ulang.</p>
+                    <p class="small mb-0 mt-1">{{ $semuaDokumenDraft ? 'Dokumen yang sudah tersimpan tetap dipakai; unggah ulang hanya bila ingin mengganti.' : 'Foto yang sudah dipilih perlu diunggah ulang.' }}</p>
                 </div>
             @endif
 
@@ -89,7 +90,7 @@
                         <span class="d-block">Unggah / ambil foto</span>
                     </span>
                     <input type="file" class="d-none" id="foto-KTP" name="foto_ktp" accept="image/*"
-                        data-unggah="ktp" required />
+                        data-unggah="ktp" {{ $adaFotoKtp ? '' : 'required' }} />
                 </label>
                 <p class="text-secondary small mt-1 mb-0" data-nama-file="ktp">
                     {{ $adaFotoKtp ? 'Klik gambar untuk mengganti foto' : '' }}</p>
@@ -112,7 +113,7 @@
                         <span class="d-block">Unggah / ambil foto</span>
                     </span>
                     <input type="file" class="d-none" id="foto-SIM" name="foto_sim" accept="image/*"
-                        data-unggah="sim" required />
+                        data-unggah="sim" {{ $adaFotoSim ? '' : 'required' }} />
                 </label>
                 <p class="text-secondary small mt-1 mb-0" data-nama-file="sim">
                     {{ $adaFotoSim ? 'Klik gambar untuk mengganti foto' : '' }}</p>
@@ -135,7 +136,7 @@
                         <span class="d-block">Unggah / ambil foto</span>
                     </span>
                     <input type="file" class="d-none" id="swafoto" name="swafoto" accept="image/*"
-                        data-unggah="selfie" required />
+                        data-unggah="selfie" {{ $adaSwafoto ? '' : 'required' }} />
                 </label>
                 <p class="text-secondary small mt-1 mb-0" data-nama-file="selfie">
                     {{ $adaSwafoto ? 'Klik gambar untuk mengganti foto' : '' }}</p>

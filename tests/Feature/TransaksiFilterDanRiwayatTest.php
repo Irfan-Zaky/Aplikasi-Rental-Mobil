@@ -771,6 +771,15 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'status' => RentalStatus::Dibatalkan->value,
             'changed_by' => $this->admin->account_id,
         ]);
+
+        // Setelah dibatalkan, detail customer tidak boleh lagi menampilkan
+        // status "menunggu konfirmasi pembayaran" seolah pesanan masih diproses.
+        $this->actingAs($this->customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Pesanan Dibatalkan')
+            ->assertSee('Data tidak sesuai')
+            ->assertDontSee('Menunggu konfirmasi pembayaran');
     }
 
     public function test_admin_tidak_dapat_membatalkan_pesanan_tanpa_alasan(): void

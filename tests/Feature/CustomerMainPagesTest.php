@@ -47,7 +47,6 @@ class CustomerMainPagesTest extends TestCase
             'berjalan' => [RentalStatus::Berjalan, 2, 50],
             'terlambat' => [RentalStatus::Terlambat, 2, 50],
             'selesai' => [RentalStatus::Selesai, 3, 100],
-            'dibatalkan' => [RentalStatus::Dibatalkan, 1, 0],
         ];
     }
 
@@ -129,6 +128,29 @@ class CustomerMainPagesTest extends TestCase
             ->assertSee('Menunggu<br>Pembayaran', false)
             ->assertSee('Pembayaran<br>Berhasil', false)
             ->assertSee('Selesai');
+    }
+
+    public function test_detail_pesanan_dibatalkan_menampilkan_alasan_dan_tidak_menunggu_konfirmasi(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::Dibatalkan,
+            'booking_code' => null,
+            'invoice_number' => null,
+            'cancel_reason' => 'Data tidak sesuai',
+            'cancelled_at' => '2026-11-24 10:00:00',
+        ]);
+
+        $response = $this->actingAs($customer)->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]));
+
+        $response->assertOk()
+            ->assertSee('Pesanan Dibatalkan')
+            ->assertSee('Data tidak sesuai')
+            ->assertSee('Dibatalkan pada')
+            ->assertDontSee('Menunggu konfirmasi pembayaran')
+            ->assertDontSee('data-tahap', false)
+            ->assertDontSee('Menunggu<br>Pembayaran', false);
     }
 
     public function test_profil_menampilkan_data_customer_yang_login(): void
@@ -723,5 +745,70 @@ class CustomerMainPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Lihat Invoice')
             ->assertDontSee('Lihat Pembayaran');
+    }
+
+    public function test_detail_pesanan_menampilkan_rincian_denda_saat_pengembalian_terlambat(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::Selesai,
+            'price_per_day' => 500000,
+            'duration' => 2,
+            'subtotal' => 1000000,
+            'total_rental' => 1050000,
+            'late_fee' => 60000,
+        ]);
+        $rental->addOn()->create([
+            'driver_fee' => 50000,
+            'handover_method' => HandoverMethod::AmbilDiGarasi,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Subtotal sewa')
+            ->assertSee('Rp 1.000.000')
+            ->assertSee('Biaya sopir')
+            ->assertSee('Rp 50.000')
+            ->assertSee('Denda keterlambatan')
+            ->assertSee('Rp 60.000')
+            ->assertSee('Rp 1.110.000');
+    }
+
+    public function test_detail_pesanan_tidak_menampilkan_denda_saat_tidak_terlambat(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'status' => RentalStatus::Selesai,
+            'late_fee' => 0,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Subtotal sewa')
+            ->assertDontSee('Denda keterlambatan');
+    }
+
+    public function test_invoice_menampilkan_denda_dan_total_setelah_denda(): void
+    {
+        $customer = Account::factory()->create();
+        $rental = Rental::factory()->create([
+            'account_id' => $customer->account_id,
+            'invoice_number' => 'INV-2026-0002',
+            'invoice_issued_at' => '2026-11-24 10:00:00',
+            'subtotal' => 1350000,
+            'total_rental' => 1400000,
+            'late_fee' => 60000,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.invoice', ['id' => $rental->rental_id]))
+            ->assertOk()
+            ->assertSee('Denda keterlambatan')
+            ->assertSee('Rp 60.000')
+            ->assertSee('Rp 1.460.000');
     }
 }

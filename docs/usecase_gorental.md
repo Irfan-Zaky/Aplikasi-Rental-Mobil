@@ -327,8 +327,9 @@ Urutan wajib:
 **Customer:**
 
 1. Menu Riwayat menampilkan **hanya** rental milik customer: mobil, tanggal, total, status. Tab: Semua / Aktif / Selesai (grup 2.4).
-2. Detail (C-18): progres status, data mobil dan layanan, data penyewa, total, metode, tautan lihat pembayaran, kode booking dan invoice (hanya setelah dikonfirmasi admin).
-3. Kosong → "Belum ada riwayat pemesanan."
+2. Detail (C-18): progres status, data mobil dan layanan, data penyewa, rincian biaya (subtotal sewa, biaya sopir bila ada, denda keterlambatan bila ada), total, metode, tautan lihat pembayaran, kode booking dan invoice (hanya setelah dikonfirmasi admin). Total = `total_rental + late_fee`.
+3. Invoice menampilkan rincian biaya yang sama, termasuk baris denda keterlambatan bila `late_fee > 0`, dengan total yang sudah menjumlahkan denda.
+4. Kosong → "Belum ada riwayat pemesanan."
 
 **Admin:**
 

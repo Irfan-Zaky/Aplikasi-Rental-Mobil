@@ -30,7 +30,7 @@
                     <div class="mb-4 px-3">
                         <label for="nama" class="form-label">Nama Lengkap:</label>
                         <input type="text" class="form-control" style="border-color: #0b1d33" id="nama"
-                            name="name" placeholder="Nama sesui KTP" value="{{ old('name') }}" required />
+                            name="name" placeholder="Nama sesuai KTP" value="{{ old('name') }}" required />
                     </div>
 
                     <div class="mb-4 px-3">

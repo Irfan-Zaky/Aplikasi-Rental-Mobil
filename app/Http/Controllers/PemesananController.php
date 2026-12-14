@@ -300,8 +300,10 @@ class PemesananController extends Controller
     /**
      * Menyimpan data diri dan dokumen privat ke draft (C-12).
      *
-     * NIK dienkripsi di session, foto disimpan di disk local (tidak publik),
-     * dan file draft lama dihapus lebih dulu agar tidak menumpuk.
+     * NIK dienkripsi di session, foto disimpan di disk local (tidak publik).
+     * Saat customer kembali dari Ringkasan, berkas yang tidak diganti tetap
+     * dipakai; file lama baru dihapus ketika ada file pengganti yang berhasil
+     * disimpan agar dokumen tidak hilang bila penyimpanan gagal.
      */
     public function dataDiriStore(DataDiriRequest $request): RedirectResponse
     {
@@ -310,32 +312,41 @@ class PemesananController extends Controller
         }
 
         $draftCustomer = $this->draft('customer', []);
+        $validated = $request->validated();
 
-        // Hapus file lama dari draft sebelumnya supaya tidak ada file yatim di disk.
-        foreach (['ktp', 'sim', 'selfie'] as $jenis) {
-            $kunci = match ($jenis) {
-                'ktp' => 'foto_ktp',
-                'sim' => 'foto_sim',
-                'selfie' => 'swafoto',
-            };
+        $customer = [
+            'nama_lengkap' => $validated['nama_lengkap'],
+            'nomor_hp' => $validated['nomor_hp'],
+            'nik' => Crypt::encryptString($validated['nik']),
+        ];
 
-            if (! empty($draftCustomer[$kunci])) {
-                Storage::disk('local')->delete($draftCustomer[$kunci]);
+        // Field form => [kunci draft, folder penyimpanan].
+        $dokumen = [
+            'foto_ktp' => ['foto_ktp', 'verifikasi/ktp'],
+            'foto_sim' => ['foto_sim', 'verifikasi/sim'],
+            'swafoto' => ['swafoto', 'verifikasi/selfie'],
+        ];
+
+        foreach ($dokumen as $field => [$kunci, $folder]) {
+            $fileBaru = $request->file($field);
+            $pathLama = $draftCustomer[$kunci] ?? null;
+
+            if ($fileBaru === null) {
+                // Tidak memilih file baru: pertahankan dokumen yang sudah ada di draft.
+                $customer[$kunci] = $pathLama;
+
+                continue;
+            }
+
+            $customer[$kunci] = $fileBaru->store($folder, 'local');
+
+            // Hapus file lama setelah file baru tersimpan agar tidak ada file yatim.
+            if (filled($pathLama)) {
+                Storage::disk('local')->delete($pathLama);
             }
         }
 
-        $validated = $request->validated();
-
-        $this->simpanDraft([
-            'customer' => [
-                'nama_lengkap' => $validated['nama_lengkap'],
-                'nomor_hp' => $validated['nomor_hp'],
-                'nik' => Crypt::encryptString($validated['nik']),
-                'foto_ktp' => $request->file('foto_ktp')->store('verifikasi/ktp', 'local'),
-                'foto_sim' => $request->file('foto_sim')->store('verifikasi/sim', 'local'),
-                'swafoto' => $request->file('swafoto')->store('verifikasi/selfie', 'local'),
-            ],
-        ]);
+        $this->simpanDraft(['customer' => $customer]);
 
         return redirect()->route('customer.ringkasan-pemesanan');
     }
