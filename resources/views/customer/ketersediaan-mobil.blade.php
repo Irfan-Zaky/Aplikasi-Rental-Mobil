@@ -18,7 +18,7 @@
                 aria-label="Kembali ke Detail Car"
                 class="position-absolute start-0 ms-3 d-flex align-items-center justify-content-center rounded-circle bg-light text-decoration-none text-dark fw-bold fs-3 pb-1"
                 style="width: 40px; height: 40px; color: #0b1d33;">&lsaquo;</a>
-            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Ketersediaan Car</h2>
+            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Ketersediaan Mobil</h2>
         </div>
     </nav>
 
@@ -30,14 +30,14 @@
                 <img src="{{ asset('img/ketersediaan/centang-mobil-tersedia.svg') }}" alt="Centang"
                     class="w-75 h-75" />
             </div>
-            <h2 class="text-success fs-5 fw-bold mb-1">Car Tersedia</h2>
+            <h2 class="text-success fs-5 fw-bold mb-1">Mobil Tersedia</h2>
             <p class="text-success small m-0 opacity-75">Pada tanggal yang Anda pilih</p>
         </section>
 
         <section aria-label="Status Ketersediaan" class="card border-0 shadow-sm rounded-4 p-3 my-3 mx-3 bg-white">
             <div class="d-flex flex-column gap-2 mb-3">
                 <div class="d-flex justify-content-between align-items-center">
-                    <span class="text-muted small">Car</span>
+                    <span class="text-muted small">Mobil</span>
                     <strong id="info-mobil"
                         class="text-dark">{{ $mobil ? $mobil->merk.' '.$mobil->nama_mobil : '-' }}</strong>
                 </div>
@@ -102,7 +102,7 @@
                     <a href="{{ route('customer.katalog') }}"
                         class="btn btn-outline-secondary w-100 py-3 rounded-1 fw-bold"
                         style="border-color: #0b1d33; color: #0b1d33;">
-                        Ganti Car
+                        Ganti Mobil
                     </a>
                 </div>
             </div>

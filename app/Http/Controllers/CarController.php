@@ -73,6 +73,11 @@ class CarController extends Controller
                 'harga_sewa' => $validated['harga'],
                 'nomor_polisi' => $validated['plat'],
                 'spesifikasi' => $validated['spesifikasi'],
+                'tahun_pembuatan' => $validated['tahun_pembuatan'],
+                'jenis_bahan_bakar' => $validated['jenis_bahan_bakar'],
+                'transmisi' => $validated['transmisi'],
+                'nominal_denda' => $validated['nominal_denda'],
+                'kapasitas_penumpang' => $this->kapasitasPenumpangUntukJenis($validated['jenis']),
             ]);
 
             $this->simpanFoto(
@@ -136,6 +141,11 @@ class CarController extends Controller
                 'harga_sewa' => $validated['harga'],
                 'nomor_polisi' => $validated['plat'],
                 'spesifikasi' => $validated['spesifikasi'],
+                'tahun_pembuatan' => $validated['tahun_pembuatan'],
+                'jenis_bahan_bakar' => $validated['jenis_bahan_bakar'],
+                'transmisi' => $validated['transmisi'],
+                'nominal_denda' => $validated['nominal_denda'],
+                'kapasitas_penumpang' => $this->kapasitasPenumpangUntukJenis($validated['jenis']),
             ]);
 
             $fotoBaru = $validated['fotos'] ?? [];
@@ -230,6 +240,16 @@ class CarController extends Controller
                 });
             })
             ->exists();
+    }
+
+    /**
+     * Tentukan kapasitas penumpang berdasarkan jenis mobil yang dipilih.
+     */
+    private function kapasitasPenumpangUntukJenis(string $jenis): ?int
+    {
+        $kapasitas = config('car.kapasitas_penumpang.'.$jenis);
+
+        return $kapasitas !== null ? (int) $kapasitas : null;
     }
 
     /**

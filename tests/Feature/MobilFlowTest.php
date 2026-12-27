@@ -143,6 +143,10 @@ class CarFlowTest extends TestCase
                 'merk' => 'Toyota',
                 'nama' => 'Mobil '.$status->value,
                 'jenis' => 'MPV',
+                'transmisi' => 'Otomatis',
+                'jenis_bahan_bakar' => 'Pertalite',
+                'tahun_pembuatan' => 2020,
+                'nominal_denda' => 50000,
                 'status' => $status->value,
                 'harga' => 100000,
                 'plat' => 'B '.fake()->unique()->numerify('#### AAA'),
@@ -167,6 +171,10 @@ class CarFlowTest extends TestCase
             'merk' => 'Toyota',
             'nama' => 'Mobil Disewa Manual',
             'jenis' => 'MPV',
+            'transmisi' => 'Otomatis',
+            'jenis_bahan_bakar' => 'Pertalite',
+            'tahun_pembuatan' => 2020,
+            'nominal_denda' => 50000,
             'status' => CarStatus::Disewa->value,
             'harga' => 100000,
             'plat' => 'B 7777 DIS',
@@ -223,6 +231,10 @@ class CarFlowTest extends TestCase
             'merk' => 'Toyota',
             'nama' => 'Mobil Status Lama',
             'jenis' => 'MPV',
+            'transmisi' => 'Otomatis',
+            'jenis_bahan_bakar' => 'Pertalite',
+            'tahun_pembuatan' => 2020,
+            'nominal_denda' => 50000,
             'status' => 'Perawatan',
             'harga' => 100000,
             'plat' => 'B 9999 ZZZ',
@@ -243,6 +255,10 @@ class CarFlowTest extends TestCase
             'merk' => 'Toyota',
             'nama' => 'Avanza',
             'jenis' => 'MPV',
+            'transmisi' => 'Manual',
+            'jenis_bahan_bakar' => 'Pertamax',
+            'tahun_pembuatan' => 2024,
+            'nominal_denda' => 100000,
             'status' => 'Tersedia',
             'harga' => 525000,
             'plat' => 'B 1234 ABC',
@@ -266,6 +282,11 @@ class CarFlowTest extends TestCase
             'status' => 'Tersedia',
             'harga_sewa' => 525000,
             'nomor_polisi' => 'B 1234 ABC',
+            'tahun_pembuatan' => 2024,
+            'jenis_bahan_bakar' => 'Pertamax',
+            'transmisi' => 'Manual',
+            'nominal_denda' => 100000,
+            'kapasitas_penumpang' => 7,
         ]);
         $fotoPertama = $mobil->fotos()->orderBy('photo_id')->firstOrFail();
 
@@ -278,7 +299,14 @@ class CarFlowTest extends TestCase
     {
         $this->authenticateAsAdmin();
 
-        $mobil = Car::factory()->create();
+        $mobil = Car::factory()->create([
+            'jenis' => 'MPV',
+            'tahun_pembuatan' => 2020,
+            'jenis_bahan_bakar' => 'Pertalite',
+            'transmisi' => 'Otomatis',
+            'nominal_denda' => 50000,
+            'kapasitas_penumpang' => 7,
+        ]);
         CarPhoto::factory()->create([
             'car_id' => $mobil->car_id,
             'is_utama' => true,
@@ -288,7 +316,12 @@ class CarFlowTest extends TestCase
             ->assertOk()
             ->assertSee($mobil->nama_mobil)
             ->assertSee($mobil->kode_mobil)
-            ->assertSee('id="carouselCarPhoto"', false);
+            ->assertSee('id="carouselCarPhoto"', false)
+            ->assertSee('value="2020"', false)
+            ->assertSee('Rp 50.000')
+            ->assertSee('value="Otomatis" selected>', false)
+            ->assertSee('value="Pertalite" selected>', false)
+            ->assertSee('value="7"', false);
 
         $this->get(route('admin.data-mobil.edit', $mobil))
             ->assertOk()
@@ -296,7 +329,45 @@ class CarFlowTest extends TestCase
             ->assertSee(route('admin.data-mobil.update', $mobil), false)
             ->assertSee('id="foto-utama-lama"', false)
             ->assertSee('id="foto-lama-container"', false)
-            ->assertSee('id="modalFotoMobil"', false);
+            ->assertSee('id="modalFotoMobil"', false)
+            ->assertSee('value="2020"', false)
+            ->assertSee('value="50000"', false)
+            ->assertSee('value="Otomatis" selected>', false)
+            ->assertSee('value="Pertalite" selected>', false)
+            ->assertSee('value="7"', false);
+    }
+
+    public function test_edit_mobil_menyimpan_kelima_field_baru(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create([
+            'jenis' => 'MPV',
+            'tahun_pembuatan' => 2020,
+            'jenis_bahan_bakar' => 'Pertalite',
+            'transmisi' => 'Otomatis',
+            'nominal_denda' => 50000,
+            'kapasitas_penumpang' => 7,
+        ]);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'jenis' => 'Hatchback',
+            'tahun_pembuatan' => 2022,
+            'jenis_bahan_bakar' => 'Pertamax',
+            'transmisi' => 'Manual',
+            'nominal_denda' => 75000,
+            'kapasitas_penumpang' => 5,
+        ]))->assertRedirect('/admin/data-mobil');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'jenis' => 'Hatchback',
+            'tahun_pembuatan' => 2022,
+            'jenis_bahan_bakar' => 'Pertamax',
+            'transmisi' => 'Manual',
+            'nominal_denda' => 75000,
+            'kapasitas_penumpang' => 5,
+        ]);
     }
 
     public function test_edit_mobil_mengganti_foto_utama_di_antara_foto_lama(): void
@@ -478,6 +549,10 @@ class CarFlowTest extends TestCase
                 'merk',
                 'nama',
                 'jenis',
+                'transmisi',
+                'jenis_bahan_bakar',
+                'tahun_pembuatan',
+                'nominal_denda',
                 'status',
                 'harga',
                 'plat',
@@ -486,6 +561,78 @@ class CarFlowTest extends TestCase
             ]);
         $this->assertSame(0, Car::count());
         Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_field_baru_mobil_ditolak_saat_tidak_valid(): void
+    {
+        $this->authenticateAsAdmin();
+        Storage::fake('public');
+
+        $this->from('/admin/data-mobil/create')->post('/admin/data-mobil', [
+            'merk' => 'Merek Tidak Terdaftar',
+            'nama' => 'Mobil Tidak Valid',
+            'jenis' => 'Pickup',
+            'transmisi' => 'CVT',
+            'jenis_bahan_bakar' => 'Bensin',
+            'tahun_pembuatan' => 1899,
+            'nominal_denda' => -1,
+            'status' => 'Tersedia',
+            'harga' => 100000,
+            'plat' => 'B 8888 XXX',
+            'spesifikasi' => 'Spesifikasi mobil',
+            'fotos' => [UploadedFile::fake()->image('mobil.jpg')],
+        ])->assertSessionHasErrors([
+            'merk',
+            'jenis',
+            'transmisi',
+            'jenis_bahan_bakar',
+            'tahun_pembuatan',
+            'nominal_denda',
+        ]);
+
+        $this->from('/admin/data-mobil/create')->post('/admin/data-mobil', [
+            'merk' => 'Toyota',
+            'nama' => 'Mobil Tahun Terlalu Baru',
+            'jenis' => 'MPV',
+            'transmisi' => 'Otomatis',
+            'jenis_bahan_bakar' => 'Pertalite',
+            'tahun_pembuatan' => now()->year + 2,
+            'nominal_denda' => 0,
+            'status' => 'Tersedia',
+            'harga' => 100000,
+            'plat' => 'B 8889 XXX',
+            'spesifikasi' => 'Spesifikasi mobil',
+            'fotos' => [UploadedFile::fake()->image('mobil.jpg')],
+        ])->assertSessionHasErrors(['tahun_pembuatan']);
+
+        $this->assertSame(0, Car::count());
+    }
+
+    public function test_edit_mobil_mempertahankan_merk_lama_di_luar_config(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['merk' => 'Merek Lama']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), $this->payloadCar($mobil))
+            ->assertRedirect('/admin/data-mobil')
+            ->assertSessionDoesntHaveErrors('merk');
+
+        $this->assertDatabaseHas('car', [
+            'car_id' => $mobil->car_id,
+            'merk' => 'Merek Lama',
+        ]);
+    }
+
+    public function test_edit_mobil_menolak_merk_baru_di_luar_config(): void
+    {
+        $this->authenticateAsAdmin();
+
+        $mobil = Car::factory()->create(['merk' => 'Toyota']);
+
+        $this->put(route('admin.data-mobil.update', $mobil), array_merge($this->payloadCar($mobil), [
+            'merk' => 'Merek Tidak Terdaftar',
+        ]))->assertSessionHasErrors(['merk']);
     }
 
     public function test_edit_status_nonaktif_memindahkan_jadwal_ke_hari_setelah_pemesanan_terakhir(): void
@@ -625,6 +772,11 @@ class CarFlowTest extends TestCase
             'merk' => $mobil->merk,
             'nama' => $mobil->nama_mobil,
             'jenis' => $mobil->jenis,
+            'transmisi' => 'Otomatis',
+            'jenis_bahan_bakar' => 'Pertalite',
+            'tahun_pembuatan' => 2020,
+            'nominal_denda' => 50000,
+            'kapasitas_penumpang' => config('car.kapasitas_penumpang.'.$mobil->jenis, 7),
             'status' => 'Tersedia',
             'harga' => $mobil->harga_sewa,
             'plat' => $mobil->nomor_polisi,

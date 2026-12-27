@@ -93,9 +93,11 @@ end_date     = tanggal selesai pukul 23:59:59
 subtotal     = harga_sewa × duration
 driver_fee   = config('rental.driver_fee_per_day') × duration   (0 bila lepas kunci)
 total_rental = subtotal + driver_fee
+late_fee     = jam × rental.late_fee_per_hour   (jam = max(1, ceil(menit / 60)))
 ```
 
 - `price_per_day` disalin ke rental sebagai snapshot.
+- `late_fee` dihitung dari `rental.late_fee_per_hour` (snapshot `car.nominal_denda` saat rental dibuat) dan tidak bergantung pada `price_per_day`.
 - `late_fee` **tidak** masuk `total_rental`.
 - Tanggal mulai tidak boleh di masa lalu. Tanggal selesai tidak boleh sebelum tanggal mulai.
 - Semua nilai uang adalah rupiah bulat (integer).
@@ -158,8 +160,9 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 | `rental.qris_ttl_minutes` | Batas QRIS dan `custom_expiry` Midtrans. |
 | `rental.cash_ttl_hours` | Batas pembayaran Tunai. |
 | `rental.cash_ttl_minutes` | Bila diisi, menimpa `cash_ttl_hours` (dipakai untuk demo kedaluwarsa cepat). |
-| `rental.late_fee_rate_per_hour` | Tarif denda per jam keterlambatan (default `0.06`). |
 | `midtrans.is_production`, `midtrans.server_key`, `midtrans.client_key`, `midtrans.signature_secret_key`, `midtrans.base_url` | Integrasi Midtrans Core API. Server Key untuk charge/status; Signature Secret Key untuk verifikasi webhook. |
+
+Tarif denda per jam tidak memakai konfigurasi; nilainya diambil dari snapshot `rental.late_fee_per_hour` (disalin dari `car.nominal_denda` saat rental dibuat).
 
 ### 3.8 Keamanan data
 
@@ -178,8 +181,8 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 
 **Alur daftar (customer):**
 
-1. Customer memilih Daftar dan mengisi nama lengkap, email, nomor HP, password, konfirmasi password.
-2. Sistem memvalidasi lalu menyimpan akun dengan `role = user`.
+1. Customer memilih Daftar dan mengisi nama lengkap, username, email, nomor HP, password, konfirmasi password.
+2. Sistem memvalidasi lalu menyimpan akun dengan `role = user`, termasuk username yang disimpan huruf kecil.
 3. Customer diarahkan ke login atau dashboard customer.
 
 **Alur login (customer dan admin):**
@@ -191,9 +194,12 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 
 **Validasi dan alternatif:**
 
-- Data tidak lengkap, email tidak valid, atau email / nomor HP sudah dipakai → tampilkan pesan kesalahan.
+- Data tidak lengkap, email tidak valid, atau email / nomor HP / username sudah dipakai → tampilkan pesan kesalahan.
+- Username wajib diisi, maksimal 50 karakter, dan unik.
 - Password minimal 8 karakter dan harus sama dengan konfirmasi. Bila tidak → minta diperbaiki.
 - Kredensial salah → pesan "Email/nomor HP atau password salah." Jangan membedakan penyebabnya.
+
+**Edit profil customer:** Customer dapat memperbarui nama lengkap, username, email, nomor HP, foto profil, dan password. Username wajib diisi, maksimal 50 karakter, unik, dan disimpan huruf kecil.
 
 ### F002 — Mencari Mobil
 
@@ -219,7 +225,7 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 
 1. Admin membuka Data Mobil (daftar dengan pencarian dan filter merek, jenis, status).
 2. Admin memilih Tambah, Edit, atau Hapus.
-3. Tambah/Edit: admin mengisi foto, merek, nama mobil, jenis, status, harga/hari, nomor polisi, spesifikasi. Sistem memvalidasi dan menyimpan. Nomor polisi unik. Pilihan status hanya `Tersedia`, `Perbaikan`, dan `Nonaktif`; `Disewa` dikelola sistem dan ditolak bila dikirim manual.
+3. Tambah/Edit: admin mengisi foto, merek, nama mobil, jenis, status, harga/hari, nomor polisi, spesifikasi, transmisi, jenis bahan bakar, tahun pembuatan, dan nominal denda per jam. Kapasitas penumpang mengikuti jenis: MPV/SUV 7, Hatchback/Sedan 5. `nominal_denda` adalah tarif denda keterlambatan per jam yang diisi admin. Sistem memvalidasi dan menyimpan. Nomor polisi unik. Pilihan status hanya `Tersedia`, `Perbaikan`, dan `Nonaktif`; `Disewa` dikelola sistem dan ditolak bila dikirim manual.
 4. Daftar menampilkan data terbaru.
 
 **Aturan hapus:**
@@ -349,9 +355,9 @@ Urutan wajib:
 3. Bila `returned_at <= end_date` → rental `Selesai`, mobil `Tersedia` (bila status `Disewa`), `late_fee = 0`.
 4. Bila `returned_at > end_date` → tampilkan modal S-09 berisi lama keterlambatan dan nominal denda yang dihitung server. Admin memilih Ya/Tidak:
    - **Ya (Konfirmasi & Selesaikan):**
-     - `late_fee = ceil(menit keterlambatan / 60) × config('rental.late_fee_rate_per_hour') × price_per_day`, dibulatkan ke rupiah bulat.
-     - Server menghitung ulang nominal saat konfirmasi; nilai dari form tidak dipercaya.
-     - Buat payment `type = Denda`, `method = Tunai`, `amount = late_fee`, status `Berhasil`, `confirmed_by` = admin. Tanpa baris `cash`.
+     - `menit = ceil(selisih menit end_date ke now)`; `jam = max(1, ceil(menit / 60))`; `late_fee = jam × rental.late_fee_per_hour`, dengan tarif `rental.late_fee_per_hour` berasal dari snapshot `car.nominal_denda` saat rental dibuat. Bila belum lewat `end_date` atau tarif `0`/`NULL`/`<= 0`, `late_fee = 0`.
+     - Server menghitung ulang nominal saat konfirmasi; nilai `late_fee` dari form diabaikan.
+     - Buat payment `type = Denda`, `method = Tunai`, `amount = late_fee`, status `Berhasil`, `confirmed_by` = admin, tanpa baris `cash`, **hanya bila `late_fee > 0`**. Bila `late_fee = 0`, rental tetap `Selesai` dengan `late_fee = 0` dan tanpa payment `Denda`.
      - Rental `Selesai`, mobil `Tersedia` (bila status `Disewa`), catatan history "Dikembalikan terlambat".
    - **Tidak (Selesaikan Tanpa Denda):** jalan keluar bila admin terlambat menekan tombol, padahal customer mengembalikan mobil tepat waktu. Simpan `returned_at = end_date`, `late_fee = 0`, tanpa payment `Denda`; rental `Selesai`, mobil `Tersedia` (bila status `Disewa`), catatan history "Dikembalikan tepat waktu (tanpa denda)". Kedua pilihan tidak boleh dikirim sekaligus.
 

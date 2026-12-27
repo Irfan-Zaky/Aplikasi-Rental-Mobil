@@ -45,6 +45,11 @@ class Car extends Model
         'harga_sewa',
         'nomor_polisi',
         'spesifikasi',
+        'tahun_pembuatan',
+        'jenis_bahan_bakar',
+        'kapasitas_penumpang',
+        'transmisi',
+        'nominal_denda',
     ];
 
     /** @return array<string, string> */
@@ -53,6 +58,9 @@ class Car extends Model
         return [
             'nonaktif_at' => 'datetime',
             'harga_sewa' => 'integer',
+            'tahun_pembuatan' => 'integer',
+            'kapasitas_penumpang' => 'integer',
+            'nominal_denda' => 'integer',
         ];
     }
 

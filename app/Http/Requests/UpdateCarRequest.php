@@ -29,9 +29,17 @@ class UpdateCarRequest extends FormRequest
         $mobil = $this->route('mobil');
 
         return [
-            'merk' => ['required', 'string', 'max:255'],
+            'merk' => [
+                'required',
+                'string',
+                Rule::in(array_unique([...config('car.merk'), $mobil?->merk])),
+            ],
             'nama' => ['required', 'string', 'max:255'],
-            'jenis' => ['required', Rule::in(['MPV', 'SUV', 'Hatchback', 'Sedan'])],
+            'jenis' => ['required', Rule::in(config('car.jenis'))],
+            'transmisi' => ['required', Rule::in(config('car.transmisi'))],
+            'jenis_bahan_bakar' => ['required', Rule::in(config('car.bahan_bakar'))],
+            'tahun_pembuatan' => ['required', 'integer', 'min:1900', 'max:'.(now()->year + 1)],
+            'nominal_denda' => ['required', 'integer', 'min:0'],
             'status' => [
                 'required',
                 Rule::in(CarStatus::editableValues(
@@ -78,7 +86,13 @@ class UpdateCarRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'merk' => 'merek mobil',
             'nama' => 'nama mobil',
+            'jenis' => 'jenis mobil',
+            'transmisi' => 'transmisi',
+            'jenis_bahan_bakar' => 'jenis bahan bakar',
+            'tahun_pembuatan' => 'tahun pembuatan',
+            'nominal_denda' => 'nominal denda',
             'nonaktif_at' => 'tanggal nonaktif',
             'harga' => 'harga sewa',
             'plat' => 'nomor polisi',

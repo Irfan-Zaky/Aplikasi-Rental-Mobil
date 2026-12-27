@@ -71,7 +71,7 @@ booking_history *───0..1 account   (changed_by)
 | password | varchar(255) | Hash, cast `hashed` |
 | role | string | `admin` / `user` |
 | no_hp | varchar(15), null, **unique** | **Perubahan**. Wajib diisi saat registrasi customer |
-| username | varchar(50), null, **unique** | **Perubahan**. Dipakai admin |
+| username | varchar(50), null, **unique** | **Perubahan**. Dipakai admin dan customer. Wajib diisi saat registrasi customer, dapat diubah di edit profil, disimpan huruf kecil |
 | photo_profil | varchar(255), null | **Perubahan** |
 | timestamps | | |
 
@@ -91,6 +91,11 @@ Login memakai satu input yang dicocokkan ke `email`, `no_hp`, atau `username`.
 | nomor_polisi | varchar(15), unique | |
 | harga_sewa | unsignedInteger | Harga per hari |
 | spesifikasi | text | |
+| tahun_pembuatan | unsignedSmallInteger, null | Tahun pembuatan mobil |
+| jenis_bahan_bakar | varchar, null | Jenis bahan bakar |
+| kapasitas_penumpang | unsignedSmallInteger, null | Jumlah penumpang |
+| transmisi | varchar, null | Jenis transmisi |
+| nominal_denda | unsignedInteger, null | Tarif denda keterlambatan per jam yang diisi admin |
 | status | varchar(20), default `Tersedia` | **Perubahan**: sebelumnya enum 3 nilai. Data `Perawatan` dipetakan ke `Perbaikan`. `Disewa` hanya diisi sistem dari rental `Berjalan`, bukan input admin |
 | nonaktif_at | datetime, null | Tanggal mulai berlaku status `Nonaktif` yang dijadwalkan admin. **Index** |
 | deleted_at | timestamp, null | **Perubahan**: soft delete |
@@ -132,6 +137,7 @@ Nama tabel dan PK mengikuti rancangan (`car_photo`, `photo_id`).
 | subtotal | unsignedInteger | tidak | `price_per_day × duration` |
 | total_rental | unsignedInteger | tidak | `subtotal + add_on.driver_fee` |
 | late_fee | unsignedInteger | tidak | Default 0. Denda, di luar `total_rental` |
+| late_fee_per_hour | unsignedInteger | ya | Snapshot `car.nominal_denda` saat rental dibuat, tarif denda per jam. `NULL` berarti 0 |
 | self_driver | boolean | tidak | `1` lepas kunci, `0` dengan sopir |
 | customer_name | varchar(100) | tidak | |
 | customer_nik | text | tidak | Cast `encrypted`. NIK asli 16 digit |
@@ -235,6 +241,8 @@ Tabel transaksi punya FK, urutannya tidak boleh dibalik. Implementasi sudah mema
 | 8 | `booking_history` | Baru |
 | 9 | `rental`: tambah `customer_sim_photo` | Ubah tabel (migration baru) |
 | 10 | `car`: tambah `nonaktif_at` (datetime, null, index) | Ubah tabel (migration baru) |
+| 11 | `car`: tambah `tahun_pembuatan`, `jenis_bahan_bakar`, `kapasitas_penumpang`, `transmisi`, `nominal_denda` (semua nullable) | Ubah tabel (migration baru) |
+| 12 | `rental`: tambah `late_fee_per_hour` (unsignedInteger, null, after `late_fee`; snapshot `car.nominal_denda` saat rental dibuat, tarif denda per jam; `NULL` berarti 0) | Ubah tabel (migration baru) |
 
 Jangan membuat migration untuk kolom verifikasi di `account` (lihat bagian 4).
 
@@ -249,8 +257,9 @@ Jangan membuat migration untuk kolom verifikasi di `account` (lihat bagian 4).
 | `rental.pending_ttl_minutes` (30) | `rental.expires_at` saat rental dibuat, sebelum metode bayar dipilih |
 | `rental.qris_ttl_minutes` (10) | `payment.expires_at` QRIS dan `custom_expiry` Midtrans |
 | `rental.cash_ttl_hours` (3) | `payment.expires_at` tunai |
-| `rental.late_fee_rate_per_hour` (0.06) | Denda otomatis: `ceil(menit/60) × rate × price_per_day` |
 | `midtrans.is_production`, `midtrans.server_key`, `midtrans.client_key`, `midtrans.signature_secret_key`, `midtrans.base_url` | Midtrans Core API; Server Key untuk API, Signature Secret Key untuk verifikasi notifikasi; tidak ada kolom tambahan di `qris` |
+
+Tarif denda tidak memakai key konfigurasi. Denda dihitung dari snapshot `rental.late_fee_per_hour` (`car.nominal_denda` saat rental dibuat): `jam = max(1, ceil(menit/60))`, `late_fee = jam × late_fee_per_hour`; `0` bila `late_fee_per_hour` `NULL`/0 atau belum lewat `end_date`.
 
 ---
 

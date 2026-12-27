@@ -157,6 +157,7 @@ class CustomerMainPagesTest extends TestCase
     {
         $customer = Account::factory()->create([
             'name' => 'Customer Profil',
+            'username' => 'customerprofil',
             'email' => 'profil@example.com',
             'no_hp' => '081111111111',
         ]);
@@ -164,6 +165,7 @@ class CustomerMainPagesTest extends TestCase
         $this->actingAs($customer)->get(route('customer.profil'))
             ->assertOk()
             ->assertSee('Customer Profil')
+            ->assertSee('customerprofil')
             ->assertSee('profil@example.com')
             ->assertSee('081111111111')
             ->assertDontSee('Akun Terverifikasi');
@@ -450,12 +452,14 @@ class CustomerMainPagesTest extends TestCase
     {
         $customer = Account::factory()->create([
             'name' => 'Nama Lama',
+            'username' => 'namalama',
             'email' => 'lama@example.com',
             'no_hp' => '081222222222',
         ]);
 
         $response = $this->actingAs($customer)->post(route('customer.edit-profil.update'), [
             'name' => 'Nama Baru',
+            'username' => 'NamaBaru',
             'email' => 'baru@example.com',
             'no_hp' => '081333333333',
         ]);
@@ -464,9 +468,26 @@ class CustomerMainPagesTest extends TestCase
         $this->assertDatabaseHas('account', [
             'account_id' => $customer->account_id,
             'name' => 'Nama Baru',
+            'username' => 'namabaru',
             'email' => 'baru@example.com',
             'no_hp' => '081333333333',
         ]);
+    }
+
+    public function test_profil_menolak_username_yang_sudah_dipakai(): void
+    {
+        Account::factory()->create(['username' => 'sudahdipakai']);
+        $customer = Account::factory()->create(['username' => 'punyaku']);
+
+        $this->actingAs($customer)->from(route('customer.edit-profil'))
+            ->post(route('customer.edit-profil.update'), [
+                'name' => $customer->name,
+                'username' => 'sudahdipakai',
+                'email' => $customer->email,
+                'no_hp' => $customer->no_hp,
+            ])
+            ->assertRedirect(route('customer.edit-profil'))
+            ->assertSessionHasErrors('username');
     }
 
     public function test_customer_dapat_mengganti_password_lewat_profil(): void
@@ -475,6 +496,7 @@ class CustomerMainPagesTest extends TestCase
 
         $this->actingAs($customer)->post(route('customer.edit-profil.update'), [
             'name' => $customer->name,
+            'username' => $customer->username,
             'email' => $customer->email,
             'no_hp' => $customer->no_hp,
             'password' => 'password-baru',
@@ -492,6 +514,7 @@ class CustomerMainPagesTest extends TestCase
         $this->actingAs($customer)->from(route('customer.edit-profil'))
             ->post(route('customer.edit-profil.update'), [
                 'name' => $customer->name,
+                'username' => $customer->username,
                 'email' => $customer->email,
                 'no_hp' => '081444444444',
             ])
@@ -549,6 +572,7 @@ class CustomerMainPagesTest extends TestCase
 
         $this->actingAs($customer)->post(route('customer.edit-profil.update'), [
             'name' => $customer->name,
+            'username' => $customer->username,
             'email' => $customer->email,
             'no_hp' => $customer->no_hp,
             'hapus_foto_profil' => 1,
@@ -567,6 +591,7 @@ class CustomerMainPagesTest extends TestCase
 
         $this->actingAs($customer)->post(route('customer.edit-profil.update'), [
             'name' => $customer->name,
+            'username' => $customer->username,
             'email' => $customer->email,
             'no_hp' => $customer->no_hp,
             'photo_profil' => UploadedFile::fake()->image('baru.jpg'),

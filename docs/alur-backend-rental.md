@@ -994,7 +994,7 @@ Saat mobil dikembalikan, admin menekan **Selesaikan Transaksi**:
 
 - `returned_at` diisi,
 - jika tepat waktu: rental `Selesai`, mobil `Tersedia` bila statusnya `Disewa`, `late_fee = 0`,
-- jika terlambat: denda dihitung server, payment `Denda` dibuat bila admin memilih konfirmasi denda,
+- jika terlambat: denda dihitung server dari `rental.late_fee_per_hour`; payment `Denda` dibuat bila admin memilih konfirmasi denda dan `late_fee > 0`; bila `late_fee = 0`, rental tetap selesai tanpa payment denda,
 - `transitionTo(Selesai)` menulis history.
 
 ---
@@ -1099,7 +1099,8 @@ Kalau ingin mengubah perilaku, cari aturannya di tempat ini agar tidak menduplik
 | Pembatalan otomatis | `PaymentExpiryService` |
 | Perubahan status dari webhook QRIS | `PaymentStatusUpdater` |
 | Konfirmasi pembayaran + kode booking/invoice | `AdminController@konfirmasiPembayaran()` |
-| Biaya sopir, TTL, denda | `config/rental.php` |
+| Biaya sopir dan TTL | `config/rental.php` |
+| Denda keterlambatan | `LateFeeCalculator` (tarif snapshot `rental.late_fee_per_hour`) |
 | Midtrans charge/status | `MidtransClient` |
 | Jadwal scheduler | `bootstrap/app.php` |
 

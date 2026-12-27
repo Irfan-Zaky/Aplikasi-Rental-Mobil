@@ -5,6 +5,7 @@
 @section('content')
     @php
         $namaCustomer = $namaCustomer ?? '-';
+        $usernameCustomer = $usernameCustomer ?? '-';
         $emailCustomer = $emailCustomer ?? '-';
         $nomorHpCustomer = $nomorHpCustomer ?? '-';
     @endphp
@@ -35,6 +36,11 @@
                         <li class="list-group-item py-3 px-4 border-bottom">
                             <span class="d-block text-muted small mb-1">Nama</span>
                             <span id="nama-akun" class="fw-bold text-dark">{{ $namaCustomer }}</span>
+                        </li>
+
+                        <li class="list-group-item py-3 px-4 border-bottom">
+                            <span class="d-block text-muted small mb-1">Username</span>
+                            <span id="username-akun" class="fw-bold text-dark">{{ $usernameCustomer }}</span>
                         </li>
 
                         <li class="list-group-item py-3 px-4 border-bottom">

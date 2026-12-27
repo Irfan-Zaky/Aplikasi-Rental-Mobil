@@ -103,6 +103,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 350000,
                 'nomor_polisi' => 'B 1234 TAA',
                 'spesifikasi' => 'Transmisi Manual, 7 Seater, AC Double Blower, Bensin',
+                'tahun_pembuatan' => 2021,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Manual',
+                'nominal_denda' => 50000,
             ],
             [
                 'kode_mobil' => 'MOB-TYT-002',
@@ -113,6 +118,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 950000,
                 'nomor_polisi' => 'B 7777 TYT',
                 'spesifikasi' => 'Transmisi Otomatis, 7 Seater, 4x2 Diesel, Panoramic Sunroof',
+                'tahun_pembuatan' => 2022,
+                'jenis_bahan_bakar' => 'Pertamina Dex',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 100000,
             ],
             [
                 'kode_mobil' => 'MOB-HND-001',
@@ -123,6 +133,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 300000,
                 'nomor_polisi' => 'B 2345 HND',
                 'spesifikasi' => 'Transmisi CVT, 5 Seater, Irit Bensin, Bluetooth Audio',
+                'tahun_pembuatan' => 2023,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 5,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 50000,
             ],
             [
                 'kode_mobil' => 'MOB-HND-002',
@@ -133,6 +148,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 600000,
                 'nomor_polisi' => 'B 5678 HRV',
                 'spesifikasi' => 'Transmisi CVT, 5 Seater, Honda Sensing, Bensin',
+                'tahun_pembuatan' => 2022,
+                'jenis_bahan_bakar' => 'Pertamax',
+                'kapasitas_penumpang' => 5,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 75000,
             ],
             [
                 'kode_mobil' => 'MOB-DHT-001',
@@ -143,6 +163,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 320000,
                 'nomor_polisi' => 'B 3456 DHT',
                 'spesifikasi' => 'Transmisi Manual, 7 Seater, AC Digital, Bensin',
+                'tahun_pembuatan' => 2020,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Manual',
+                'nominal_denda' => 50000,
             ],
             [
                 'kode_mobil' => 'MOB-DHT-002',
@@ -153,6 +178,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 450000,
                 'nomor_polisi' => 'B 8901 TRS',
                 'spesifikasi' => 'Transmisi Otomatis, 7 Seater, Ground Clearance Tinggi',
+                'tahun_pembuatan' => 2021,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 75000,
             ],
             [
                 'kode_mobil' => 'MOB-MIT-001',
@@ -163,6 +193,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 480000,
                 'nomor_polisi' => 'B 4567 MIT',
                 'spesifikasi' => 'Transmisi CVT, 7 Seater, Cruise Control, Suspensi Nyaman',
+                'tahun_pembuatan' => 2022,
+                'jenis_bahan_bakar' => 'Pertamax',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 75000,
             ],
             [
                 'kode_mobil' => 'MOB-SZK-001',
@@ -173,6 +208,11 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 380000,
                 'nomor_polisi' => 'B 6789 SZK',
                 'spesifikasi' => 'Smart Hybrid, 7 Seater, Irit Bahan Bakar, Layar Sentuh',
+                'tahun_pembuatan' => 2022,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 7,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 50000,
             ],
             [
                 'kode_mobil' => 'MOB-HYU-001',
@@ -183,12 +223,17 @@ class TransaksiSeeder extends Seeder
                 'harga_sewa' => 470000,
                 'nomor_polisi' => 'B 9012 HYU',
                 'spesifikasi' => 'Captain Seat, 6 Seater, Bluelink, Hyundai SmartSense',
+                'tahun_pembuatan' => 2023,
+                'jenis_bahan_bakar' => 'Pertalite',
+                'kapasitas_penumpang' => 6,
+                'transmisi' => 'Otomatis',
+                'nominal_denda' => 50000,
             ],
         ];
 
         $cars = [];
         foreach ($daftarCarData as $m) {
-            $cars[$m['kode_mobil']] = Car::firstOrCreate(
+            $cars[$m['kode_mobil']] = Car::updateOrCreate(
                 ['kode_mobil' => $m['kode_mobil']],
                 $m
             );
@@ -196,6 +241,8 @@ class TransaksiSeeder extends Seeder
 
         // Hapus data rental contoh sebelumnya jika ada (agar seeder idempoten & bersih)
         // Namun kita jaga data real jika tidak ingin menghapus sembarangan
+        BookingHistory::query()->delete();
+        Payment::query()->delete();
         Rental::query()->delete();
 
         // 4. Buat contoh transaksi
@@ -975,6 +1022,7 @@ class TransaksiSeeder extends Seeder
             'subtotal' => $data['subtotal'],
             'total_rental' => $data['total_rental'],
             'late_fee' => $data['late_fee'] ?? 0,
+            'late_fee_per_hour' => (int) ($data['mobil']->nominal_denda ?? 0),
             'self_driver' => $data['self_driver'],
             'customer_name' => $data['customer_name'],
             'customer_nik' => '3201'.fake()->numerify('############'),

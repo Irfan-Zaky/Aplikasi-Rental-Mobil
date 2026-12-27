@@ -324,7 +324,7 @@
                                     <h3 class="h6 fw-bold mb-1" style="color: #0b1d33;">
                                         {{ $mobil->merk ?? '' }} {{ $mobil->nama_mobil ?? '-' }}</h3>
                                     <p class="text-secondary small mb-2" style="color: #0b1d33;">
-                                        {{ $mobil->jenis ?? '-' }} &middot; {{ $mobil->spesifikasi ?? '-' }}</p>
+                                        {{ $mobil?->jenis ?? '-' }} &middot; {{ $mobil?->transmisi ?? '-' }} {{ $mobil->kapasitas_penumpang ? ', '.$mobil->kapasitas_penumpang.' Kursi' : '' }} {{ ', '.$mobil->jenis_bahan_bakar ?? '-' }} {{ ', '.$mobil->tahun_pembuatan ?? '-' }}</p>
                                     <p class="fw-bold mb-2" style="color: #0b1d33;">Rp
                                         {{ number_format($mobil->harga_sewa ?? 0, 0, ',', '.') }} / hari</p>
                                     <span

@@ -64,7 +64,8 @@
                                     <li class="fw-bold mb-3">
                                         <span class="fw-bold text-dark">Keterlambatan</span>
                                         <p class="text-muted small mb-0 mt-1">
-                                            Keterlambatan pengembalian dikenakan biaya sesuai tarif per jam yang berlaku.
+                                            {{-- tampilkan denda terlambat dari database --}}
+                                            Keterlambatan pengembalian dikenakan biaya {{ $denda_terlambat }} sesuai tarif per jam yang berlaku.
                                         </p>
                                     </li>
 

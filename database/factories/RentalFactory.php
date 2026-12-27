@@ -29,6 +29,7 @@ class RentalFactory extends Factory
             'subtotal' => 1000000,
             'total_rental' => 1000000,
             'late_fee' => 0,
+            'late_fee_per_hour' => 25000,
             'self_driver' => true,
             'customer_name' => fake()->name(),
             'customer_nik' => fake()->numerify('################'),

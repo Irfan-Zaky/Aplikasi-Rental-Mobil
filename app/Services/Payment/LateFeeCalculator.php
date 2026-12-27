@@ -7,25 +7,25 @@ namespace App\Services\Payment;
 use Carbon\Carbon;
 
 /**
- * Menghitung denda keterlambatan: tarif per jam x harga sewa harian.
+ * Menghitung denda keterlambatan: jumlah jam terlambat x tarif denda per jam.
  *
  * Keterlambatan dibulatkan ke atas per jam dan minimal satu jam.
+ * Tarif per jam diambil dari snapshot rental.late_fee_per_hour.
  */
 final class LateFeeCalculator
 {
-    public function hitung(Carbon $endDate, int $pricePerDay, ?Carbon $now = null): int
+    public function hitung(Carbon $endDate, int $tarifPerJam, ?Carbon $now = null): int
     {
         $now ??= now();
 
-        // Belum lewat end_date berarti tidak ada denda.
-        if ($now->lessThanOrEqualTo($endDate)) {
+        // Belum lewat end_date atau tarif tidak positif berarti tidak ada denda.
+        if ($now->lessThanOrEqualTo($endDate) || $tarifPerJam <= 0) {
             return 0;
         }
 
         $menit = (int) ceil($endDate->diffInMinutes($now));
         $jam = max(1, (int) ceil($menit / 60));
-        $tarif = (float) config('rental.late_fee_rate_per_hour');
 
-        return (int) ceil($jam * $tarif * $pricePerDay);
+        return $jam * $tarifPerJam;
     }
 }

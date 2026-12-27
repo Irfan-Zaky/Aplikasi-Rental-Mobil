@@ -5,7 +5,7 @@
 @section('content')
     @include('components.admin-header', [
         'kicker' => 'MANAJEMEN ARMADA',
-        'judul' => 'Tambah Car',
+        'judul' => 'Tambah Mobil',
         'deskripsi' => 'Lengkapi profil kendaraan baru agar siap dipublikasi ke katalog penyewaan',
     ])
 
@@ -26,7 +26,7 @@
             <div class="row g-4 align-items-start">
                 <div class="col-12 col-lg-4">
                     <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                        <label class="form-label fw-bold" style="color: #0b1d33;">Foto Car</label>
+                        <label class="form-label fw-bold" style="color: #0b1d33;">Foto Mobil</label>
 
                         <div id="preview-foto-profil" class="mb-3 d-none">
                             <img id="preview-foto-profil-img" src="" alt="Foto mobil" class="img-fluid rounded-4 object-fit-cover w-100 shadow-sm" style="height: 220px;" />
@@ -63,14 +63,19 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-12 col-md-6">
                                     <label for="merk" class="form-label fw-medium small text-dark">Merk</label>
-                                    <input type="text" name="merk" id="merk" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('merk') is-invalid @enderror" value="{{ old('merk') }}" required />
+                                    <select name="merk" id="merk" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('merk') is-invalid @enderror" required>
+                                        <option value="">-- Pilih Merk Mobil --</option>
+                                        @foreach (config('car.merk') as $merk)
+                                            <option value="{{ $merk }}" @selected(old('merk') === $merk)>{{ $merk }}</option>
+                                        @endforeach
+                                    </select>
                                     @error('merk')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>
 
                                 <div class="col-12 col-md-6">
-                                    <label for="nama-mobil" class="form-label fw-medium small text-dark">Nama Car</label>
+                                    <label for="nama-mobil" class="form-label fw-medium small text-dark">Nama Mobil</label>
                                     <input type="text" name="nama" id="nama-mobil" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('nama') is-invalid @enderror" value="{{ old('nama') }}" required />
                                     @error('nama')
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -79,9 +84,9 @@
 
                                 <div class="col-12 col-md-6">
                                     <label for="jenis" class="form-label fw-medium small text-dark">Jenis</label>
-                                    <select name="jenis" id="jenis" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('jenis') is-invalid @enderror" required>
+                                    <select name="jenis" id="jenis" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('jenis') is-invalid @enderror" data-kapasitas-penumpang="{{ json_encode(config('car.kapasitas_penumpang')) }}" required>
                                         <option value="">Pilih Jenis</option>
-                                        @foreach (['MPV', 'SUV', 'Hatchback', 'Sedan'] as $jenis)
+                                        @foreach (config('car.jenis') as $jenis)
                                             <option value="{{ $jenis }}" @selected(old('jenis', 'MPV') === $jenis)>{{ $jenis }}</option>
                                         @endforeach
                                     </select>
@@ -117,6 +122,54 @@
                                     @error('plat')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="transmisi" class="form-label fw-medium small text-dark">Transmisi</label>
+                                    <select name="transmisi" id="transmisi" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('transmisi') is-invalid @enderror" required>
+                                        <option value="">Pilih Transmisi</option>
+                                        @foreach (config('car.transmisi') as $transmisi)
+                                            <option value="{{ $transmisi }}" @selected(old('transmisi') === $transmisi)>{{ $transmisi }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('transmisi')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="jenis-bahan-bakar" class="form-label fw-medium small text-dark">Jenis Bahan Bakar</label>
+                                    <select name="jenis_bahan_bakar" id="jenis-bahan-bakar" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('jenis_bahan_bakar') is-invalid @enderror" required>
+                                        <option value="">Pilih Jenis Bahan Bakar</option>
+                                        @foreach (config('car.bahan_bakar') as $bahan_bakar)
+                                            <option value="{{ $bahan_bakar }}" @selected(old('jenis_bahan_bakar') === $bahan_bakar)>{{ $bahan_bakar }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('jenis_bahan_bakar')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="tahun-pembuatan" class="form-label fw-medium small text-dark">Tahun Kendaraan</label>
+                                    <input type="number" name="tahun_pembuatan" id="tahun-pembuatan" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('tahun_pembuatan') is-invalid @enderror" value="{{ old('tahun_pembuatan') }}" min="1900" max="{{ now()->year + 1 }}" required />
+                                    @error('tahun_pembuatan')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="nominal-denda" class="form-label fw-medium small text-dark">Nominal Denda Perjam</label>
+                                    <input type="number" name="nominal_denda" id="nominal-denda" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm @error('nominal_denda') is-invalid @enderror" value="{{ old('nominal_denda') }}" min="0" required />
+                                    @error('nominal_denda')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="kapasitas-penumpang" class="form-label fw-medium small text-dark">Kapasitas Penumpang</label>
+                                    <input type="number" name="kapasitas_penumpang" id="kapasitas-penumpang" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ old('kapasitas_penumpang', config('car.kapasitas_penumpang.'.old('jenis', 'MPV'))) }}" readonly />
+                                    <div class="form-text small">Terisi otomatis mengikuti jenis mobil.</div>
                                 </div>
                             </div>
 

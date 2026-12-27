@@ -166,8 +166,12 @@ class PemesananController extends Controller
         if (! $this->draft('car_id')) {
             return redirect()->route('customer.katalog');
         }
+        $denda_terlambat = $this->rupiah(Car::find($this->draft('car_id'))->nominal_denda);
 
-        return view('customer.syarat-dan-ketentuan', ['draft' => $this->draft()]);
+        return view('customer.syarat-dan-ketentuan', [
+            'draft' => $this->draft(), 
+            'denda_terlambat' => $denda_terlambat
+        ]);
     }
 
     /**
@@ -434,6 +438,7 @@ class PemesananController extends Controller
                 'subtotal' => $draft['subtotal'],
                 'total_rental' => $draft['total_rental'],
                 'late_fee' => 0,
+                'late_fee_per_hour' => (int) ($mobil->nominal_denda ?? 0),
                 'self_driver' => $draft['self_driver'],
                 'customer_name' => $draft['customer']['nama_lengkap'],
                 'customer_nik' => Crypt::decryptString($draft['customer']['nik']),

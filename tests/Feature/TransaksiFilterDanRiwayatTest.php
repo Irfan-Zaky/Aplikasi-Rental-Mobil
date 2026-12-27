@@ -587,13 +587,17 @@ class TransaksiFilterDanRiwayatTest extends TestCase
     {
         $this->travelTo('2026-11-24 10:00:00');
 
-        $mobil = Car::factory()->create(['status' => CarStatus::Disewa]);
+        $mobil = Car::factory()->create([
+            'status' => CarStatus::Disewa,
+            'nominal_denda' => 25000,
+        ]);
         $rental = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
             'car_id' => $mobil->car_id,
             'status' => RentalStatus::Terlambat,
             'end_date' => now()->subMinutes(61),
             'price_per_day' => 500000,
+            'late_fee_per_hour' => 25000,
         ]);
 
         $this->actingAs($this->admin)
@@ -606,16 +610,87 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $this->assertDatabaseHas('rental', [
             'rental_id' => $rental->rental_id,
             'status' => RentalStatus::Selesai->value,
-            'late_fee' => 60000,
+            'late_fee' => 50000,
             'returned_at' => '2026-11-24 10:00:00',
         ]);
         $this->assertDatabaseHas('payment', [
             'rental_id' => $rental->rental_id,
             'type' => PaymentType::Denda->value,
             'method' => PaymentMethod::Tunai->value,
-            'amount' => 60000,
+            'amount' => 50000,
             'status' => PaymentStatus::Berhasil->value,
             'confirmed_by' => $this->admin->account_id,
+        ]);
+        $this->assertSame(CarStatus::Tersedia->value, $mobil->fresh()->status);
+    }
+
+    public function test_denda_tetap_memakai_snapshot_late_fee_per_hour_setelah_nominal_denda_mobil_berubah(): void
+    {
+        $this->travelTo('2026-11-24 10:00:00');
+
+        $mobil = Car::factory()->create([
+            'status' => CarStatus::Disewa,
+            'nominal_denda' => 25000,
+        ]);
+        $rental = Rental::factory()->create([
+            'account_id' => $this->customer->account_id,
+            'car_id' => $mobil->car_id,
+            'status' => RentalStatus::Terlambat,
+            'end_date' => now()->subMinutes(61),
+            'late_fee_per_hour' => 25000,
+        ]);
+
+        $mobil->update(['nominal_denda' => 40000]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.transaksi.selesaikan', $rental), [
+                'konfirmasi' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('rental', [
+            'rental_id' => $rental->rental_id,
+            'status' => RentalStatus::Selesai->value,
+            'late_fee' => 50000,
+        ]);
+        $this->assertDatabaseHas('payment', [
+            'rental_id' => $rental->rental_id,
+            'type' => PaymentType::Denda->value,
+            'amount' => 50000,
+        ]);
+    }
+
+    public function test_admin_menyelesaikan_pengembalian_terlambat_tanpa_payment_denda_bila_tarif_nol(): void
+    {
+        $this->travelTo('2026-11-24 10:00:00');
+
+        $mobil = Car::factory()->create(['status' => CarStatus::Disewa]);
+        $rental = Rental::factory()->create([
+            'account_id' => $this->customer->account_id,
+            'car_id' => $mobil->car_id,
+            'status' => RentalStatus::Terlambat,
+            'end_date' => now()->subMinutes(61),
+            'late_fee_per_hour' => 0,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.transaksi.selesaikan', $rental), [
+                'konfirmasi' => 1,
+                'late_fee' => 999999,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Transaksi berhasil diselesaikan.');
+
+        $this->assertDatabaseHas('rental', [
+            'rental_id' => $rental->rental_id,
+            'status' => RentalStatus::Selesai->value,
+            'late_fee' => 0,
+            'returned_at' => '2026-11-24 10:00:00',
+        ]);
+        $this->assertDatabaseCount('payment', 0);
+        $this->assertDatabaseMissing('payment', [
+            'rental_id' => $rental->rental_id,
+            'type' => PaymentType::Denda->value,
         ]);
         $this->assertSame(CarStatus::Tersedia->value, $mobil->fresh()->status);
     }

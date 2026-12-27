@@ -54,6 +54,13 @@
         </div>
 
         <div class="mb-4 px-3">
+            <label for="username" class="h8 fw-bold">Username</label>
+            <input type="text" class="form-control mt-1" style="border-color: #0b1d33" id="username"
+                name="username" placeholder="Username" value="{{ old('username', $usernameCustomer ?? '') }}"
+                maxlength="50" required />
+        </div>
+
+        <div class="mb-4 px-3">
             <label for="email" class="h8 fw-bold">Email</label>
             <input type="email" class="form-control mt-1" style="border-color: #0b1d33" id="email"
                 name="email" placeholder="contoh@email.com" value="{{ old('email', $emailCustomer ?? '') }}" required />

@@ -125,6 +125,7 @@ class CustomerAuthFlowTest extends TestCase
     {
         $response = $this->post('/customer/daftar-akun', [
             'name' => 'Customer Baru',
+            'username' => 'CustomerBaru',
             'email' => 'baru@example.com',
             'no_hp' => '081234567891',
             'password' => 'S3cret!Passw0rd',
@@ -134,6 +135,7 @@ class CustomerAuthFlowTest extends TestCase
         $response->assertRedirect(route('customer.beranda'));
         $this->assertAuthenticated();
         $this->assertDatabaseHas('account', [
+            'username' => 'customerbaru',
             'email' => 'baru@example.com',
             'no_hp' => '081234567891',
             'role' => 'user',
@@ -146,6 +148,7 @@ class CustomerAuthFlowTest extends TestCase
 
         $response = $this->from('/customer/daftar-akun')->post('/customer/daftar-akun', [
             'name' => 'Customer Duplikat',
+            'username' => 'duplikathp',
             'email' => 'duplikat@example.com',
             'no_hp' => '081234567892',
             'password' => 'S3cret!Passw0rd',
@@ -154,6 +157,24 @@ class CustomerAuthFlowTest extends TestCase
 
         $response->assertRedirect('/customer/daftar-akun')
             ->assertSessionHasErrors('no_hp');
+        $this->assertGuest();
+    }
+
+    public function test_registrasi_menolak_username_yang_sudah_dipakai(): void
+    {
+        Account::factory()->create(['username' => 'username01']);
+
+        $response = $this->from('/customer/daftar-akun')->post('/customer/daftar-akun', [
+            'name' => 'Customer Duplikat',
+            'username' => 'username01',
+            'email' => 'duplikatusername@example.com',
+            'no_hp' => '081234567893',
+            'password' => 'S3cret!Passw0rd',
+            'password_confirmation' => 'S3cret!Passw0rd',
+        ]);
+
+        $response->assertRedirect('/customer/daftar-akun')
+            ->assertSessionHasErrors('username');
         $this->assertGuest();
     }
 

@@ -199,9 +199,10 @@ class AdminController extends Controller
             ], true),
             'terlambat' => $terlambat,
             'lamaTerlambat' => max(1, (int) $rental->end_date->diffInDays(now())),
-            'dendaOtomatis' => $terlambat
-                ? $this->lateFeeCalculator->hitung($rental->end_date, $rental->price_per_day)
-                : 0,
+            'dendaOtomatis' => $this->lateFeeCalculator->hitung(
+                $rental->end_date,
+                (int) ($rental->late_fee_per_hour ?? 0)
+            ),
         ]);
     }
 
@@ -400,7 +401,10 @@ class AdminController extends Controller
 
             $returnedAt = $tanpaDenda ? $rentalTerkunci->end_date : now();
             $lateFee = $dendaDikonfirmasi
-                ? $this->lateFeeCalculator->hitung($rentalTerkunci->end_date, $rentalTerkunci->price_per_day)
+                ? $this->lateFeeCalculator->hitung(
+                    $rentalTerkunci->end_date,
+                    (int) ($rentalTerkunci->late_fee_per_hour ?? 0)
+                )
                 : 0;
 
             $rentalTerkunci->update([
@@ -408,7 +412,7 @@ class AdminController extends Controller
                 'late_fee' => $lateFee,
             ]);
 
-            if ($dendaDikonfirmasi) {
+            if ($lateFee > 0) {
                 // Denda dicatat sebagai payment terpisah yang langsung Berhasil.
                 Payment::create([
                     'rental_id' => $rentalTerkunci->rental_id,

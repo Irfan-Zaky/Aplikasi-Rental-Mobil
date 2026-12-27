@@ -140,9 +140,9 @@ Logika sama dipakai webhook `expire` / `cancel` di `PaymentStatusUpdater`.
 
 ### 4.7 Denda pengembalian (F008)
 
-- Denda dihitung server: `ceil(menit keterlambatan / 60) × config('rental.late_fee_rate_per_hour') × price_per_day`, dibulatkan integer.
+- Denda dihitung server: `jam = max(1, (int) ceil(menit keterlambatan / 60))`, `late_fee = jam × rental.late_fee_per_hour`; `0` bila belum lewat `end_date` atau tarif `NULL`/`<= 0`.
 - Modal hanya menampilkan estimasi dan konfirmasi **Ya/Tidak**. Server menghitung ulang saat POST; input `late_fee` dari client diabaikan.
-- Payment `Denda` dibuat dengan `method = Tunai`, `status = Berhasil`, `confirmed_by = admin`, tanpa baris `cash`.
+- Payment `Denda` dibuat dengan `method = Tunai`, `status = Berhasil`, `confirmed_by = admin`, tanpa baris `cash`, hanya bila `late_fee > 0`. Bila `late_fee = 0`, rental tetap `Selesai` dengan `late_fee = 0` tanpa payment `Denda`.
 
 ---
 
@@ -155,8 +155,6 @@ MIDTRANS_IS_PRODUCTION=false
 MIDTRANS_SERVER_KEY=
 MIDTRANS_CLIENT_KEY=
 MIDTRANS_SIGNATURE_SECRET_KEY=
-
-RENTAL_LATE_FEE_RATE_PER_HOUR=0.06
 ```
 
 ### `config/midtrans.php`
@@ -179,7 +177,7 @@ return [
 ];
 ```
 
-Batas waktu dan tarif denda ada di `config/rental.php`, bukan di sini.
+Batas waktu ada di `config/rental.php`, bukan di sini. Tarif denda memakai snapshot `rental.late_fee_per_hour` (`car.nominal_denda` saat rental dibuat), bukan konfigurasi.
 
 Checklist developer: daftarkan Notification URL `https://domain.com/webhooks/qris` di Dashboard Midtrans, isi `MIDTRANS_SIGNATURE_SECRET_KEY` dari **Settings → Access Keys**, gunakan Sandbox saat development, dan aktifkan Core API untuk Production. Bila Signature Secret Key di-regenerate, nota webhook lama masih bisa memakai key lama; tambahkan dukungan key lama hanya bila memang diperlukan saat rotasi.
 

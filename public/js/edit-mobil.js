@@ -2,6 +2,21 @@
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
+    const jenisMobil = document.getElementById('jenis');
+    const kapasitasPenumpang = document.getElementById('kapasitas-penumpang');
+
+    if (jenisMobil && kapasitasPenumpang) {
+        const petaKapasitas = JSON.parse(jenisMobil.dataset.kapasitasPenumpang || '{}');
+        const perbaruiKapasitas = function () {
+            if (petaKapasitas[jenisMobil.value] !== undefined) {
+                kapasitasPenumpang.value = petaKapasitas[jenisMobil.value];
+            }
+        };
+
+        jenisMobil.addEventListener('change', perbaruiKapasitas);
+        perbaruiKapasitas();
+    }
+
     const statusMobil = document.getElementById('status');
     const kolomTanggalNonaktif = document.getElementById('kolom-tanggal-nonaktif');
 

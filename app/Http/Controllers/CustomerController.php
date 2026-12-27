@@ -262,6 +262,7 @@ class CustomerController extends Controller
 
         return view('customer.profil', [
             'namaCustomer' => $user->name,
+            'usernameCustomer' => $user->username,
             'emailCustomer' => $user->email,
             'nomorHpCustomer' => $user->no_hp,
             'fotoProfil' => $user->photo_profil,
@@ -277,6 +278,7 @@ class CustomerController extends Controller
 
         return view('customer.edit-profil', [
             'namaCustomer' => $user->name,
+            'usernameCustomer' => $user->username,
             'emailCustomer' => $user->email,
             'nomorHpCustomer' => $user->no_hp,
             'fotoProfil' => $user->photo_profil,
@@ -293,6 +295,7 @@ class CustomerController extends Controller
 
         $user->fill([
             'name' => $data['name'],
+            'username' => $data['username'],
             'email' => $data['email'],
             'no_hp' => $data['no_hp'],
         ]);

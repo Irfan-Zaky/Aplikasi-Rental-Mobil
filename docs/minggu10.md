@@ -40,12 +40,13 @@ Database kerja: `pbl-113-coba` (`migrate:fresh --seed --force`).
 1. **Dokumen acuan diperbarui** untuk SIM dan untuk perubahan aturan denda.
 2. **SIM wajib**, validasi seperti KTP (`image`, `jpg/jpeg/png/webp`, maks. 2048 KB), disimpan di disk **private**, dan ditampilkan di dokumen verifikasi admin.
 3. **Denda dihitung otomatis**, bukan diisi manual:
-   - `late_fee = jam_keterlambatan_bulatan_atas × 6% × rental.price_per_day`
-   - contoh: `price_per_day = 500.000` → `30.000` per jam; 30 menit → 1 jam → `30.000`.
-   - dasar harga: **`rental.price_per_day`** (snapshot saat pemesanan), bukan `car.harga_sewa` terkini.
-   - nominal akhir dibulatkan ke rupiah bulat (integer).
+   - `jam_keterlambatan = max(1, ceil(menit_keterlambatan / 60))`
+   - `late_fee = jam_keterlambatan × rental.late_fee_per_hour`
+   - contoh: `late_fee_per_hour = 25.000` → 30 menit → 1 jam → `25.000`.
+   - dasar tarif: **`rental.late_fee_per_hour`** (snapshot `car.nominal_denda` saat pemesanan), bukan `price_per_day` maupun config.
+   - bila `late_fee_per_hour` `NULL`/0 atau belum lewat `end_date` → `late_fee = 0`.
 4. Modal konfirmasi denda:
-   - **Ya** → `late_fee > 0`, payment `type=Denda`, `method=Tunai`, status `Berhasil`, rental `Selesai` + catatan riwayat "Dikembalikan terlambat".
+   - **Ya** → `late_fee` dihitung; payment `type=Denda`, `method=Tunai`, status `Berhasil` dibuat **hanya bila `late_fee > 0`**; rental `Selesai` + catatan riwayat "Dikembalikan terlambat". Bila `late_fee = 0`, rental tetap `Selesai` tanpa payment denda.
    - **Tidak** → `Selesai` bersih, `late_fee = 0`, **tanpa payment denda**.
    - Penandaan terlambat memakai `late_fee` + `booking_history`, bukan status baru.
 5. **Webhook QRIS ditunda** sampai penyedia gateway dan format signature ditentukan.
@@ -64,10 +65,10 @@ Urutan dependency: **P0 → (P1, P2, P3, P4) → P5**. P1–P4 bisa dikerjakan p
 | P0.1 | `usecase_gorental.md` C-12 (`:222`, `:226`): tambahkan **foto SIM** sebagai field wajib, termasuk alternatif validasi. | Daftar field C-12 = nama, HP, NIK, KTP, swafoto, SIM. |
 | P0.2 | `usecase_gorental.md` §3.7 (`:140-144`): SIM masuk data pribadi, disk private, route terproteksi. | Tidak ada lagi teks yang menyebut hanya KTP/selfie. |
 | P0.3 | `usecase_gorental.md` F006 (`:252`, `:258`): verifikasi dokumen mencakup SIM. | Tunai dan QRIS sama-sama menyebut KTP/selfie/SIM. |
-| P0.4 | `usecase_gorental.md` F008 (`:302-307`): ganti "nominal diisi manual" dengan **hitung otomatis** + modal konfirmasi Ya/Tidak. | Rumus 6%, pembulatan jam ke atas, cabang Ya/Tidak, dan penandaan via `late_fee` + `booking_history` tertulis. |
+| P0.4 | `usecase_gorental.md` F008 (`:302-307`): ganti "nominal diisi manual" dengan **hitung otomatis** + modal konfirmasi Ya/Tidak. | Tarif dari `late_fee_per_hour`, pembulatan jam ke atas, cabang Ya/Tidak, dan penandaan via `late_fee` + `booking_history` tertulis. |
 | P0.5 | `usecase_gorental.md` §6 (`:335`): hapus "Perhitungan denda otomatis" dari daftar di luar lingkup. | Tidak ada kontradiksi dengan P0.4. |
 | P0.6 | `database_gorental.md` `rental` (`:138-139`): tambah `customer_sim_photo varchar(255)` not null, path disk private. | Kolom ditambahkan di dekat KTP/selfie; `:78` tetap melarang kolom identitas di `account`. |
-| P0.7 | `database_gorental.md` §7 (`:235-244`): tambah `rental.late_fee_rate_per_hour = 0.06` dan aturan pembulatan. | Config key tertulis dan siap ditambah ke `config/rental.php`. |
+| P0.7 | `database_gorental.md` §7 (`:235-244`): catat tarif denda memakai snapshot `rental.late_fee_per_hour` (`car.nominal_denda`) dan aturan pembulatan. | Tidak ada config key tarif denda. |
 | P0.8 | `database_gorental.md` §6 (`:216-231`) & §8: langkah **migration baru** dan seeder menyertakan SIM. | Tidak ada pengubahan migration lama (`:15`). |
 
 ### P1 — A-08 input kode tunai
@@ -96,11 +97,11 @@ Urutan dependency: **P0 → (P1, P2, P3, P4) → P5**. P1–P4 bisa dikerjakan p
 
 | ID | Kepingan | Acceptance |
 |---|---|---|
-| P3.1 | Tambah `rental.late_fee_rate_per_hour => 0.06` di `config/rental.php`. | Angka bisa dioverride env bila perlu. |
-| P3.2 | Helper hitung denda: `jam = ceil(menit_keterlambatan / 60)`, `late_fee = round(jam × 0.06 × rental.price_per_day)`. | 30 menit → 1 jam; 500.000 → 30.000. |
+| P3.1 | Gunakan snapshot `rental.late_fee_per_hour` (dari `car.nominal_denda`) untuk tarif denda per jam; tidak ada key config. | Tarif mengikuti data rental; tidak ada key config tarif denda. |
+| P3.2 | Helper hitung denda: `jam = max(1, ceil(menit_keterlambatan / 60))`, `late_fee = jam × rental.late_fee_per_hour` (0 bila tarif <= 0). | 30 menit → 1 jam; tarif 25.000 → 25.000. |
 | P3.3 | `showTransaksi()` mengirim `$terlambat` dan `$dendaHitung` ke `detail-transaksi.blade.php`; modal menampilkan nominal hitungan, bukan input bebas. | Nominal tampil sebelum konfirmasi. |
 | P3.4 | Modal punya dua aksi: **Ya** dan **Tidak**. Server **menghitung ulang** denda; tidak mempercayai nominal dari client. | Tidak ada `late_fee` dari POST yang dipakai langsung. |
-| P3.5 | `selesaikan()`: Ya → `late_fee`, payment `Denda`/`Tunai`/`Berhasil`, `Selesai` + history "Dikembalikan terlambat"; Tidak → `late_fee = 0`, tanpa payment, `Selesai` bersih. | Kedua cabang teruji; tepat waktu tetap tanpa denda. |
+| P3.5 | `selesaikan()`: Ya → `late_fee`, payment `Denda`/`Tunai`/`Berhasil` hanya bila `late_fee > 0`, `Selesai` + history "Dikembalikan terlambat"; bila `late_fee = 0` tetap `Selesai` tanpa payment; Tidak → `late_fee = 0`, tanpa payment, `Selesai` bersih. | Kedua cabang teruji; tepat waktu tetap tanpa denda. |
 | P3.6 | Validasi `konfirmasi_denda` wajib hanya saat terlambat. | POST tanpa konfirmasi → error; status tidak berubah. |
 | P3.7 | Tampilkan `late_fee` dan payment `Denda` di kartu pembayaran detail transaksi admin. | Denda terlihat tanpa membuka riwayat. |
 
@@ -141,7 +142,7 @@ Urutan dependency: **P0 → (P1, P2, P3, P4) → P5**. P1–P4 bisa dikerjakan p
 - **Foto KTP/selfie/SIM di disk private** (`config/filesystems.php`, disk `local` → `storage/app/private`); jangan pakai disk `public`.
 - **NIK tetap `encrypted`** (`Rental.php`); jangan pernah simpan plaintext.
 - **Semua uang integer rupiah**; tidak pakai decimal/float.
-- **Jangan percaya nominal denda dari request**; hitung ulang di server dari `rental.price_per_day`.
+- **Jangan percaya nominal denda dari request**; hitung ulang di server dari `rental.late_fee_per_hour` (snapshot `car.nominal_denda`).
 - **QRIS tidak diubah** sampai gateway nyata ada; jangan menambah webhook simulasi yang mengubah status.
 - Test memakai SQLite; untuk bug spesifik MySQL/identifier, jalankan juga alur terkait pada DB `pbl-113-coba`.
 

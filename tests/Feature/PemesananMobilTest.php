@@ -52,13 +52,13 @@ class PemesananCarTest extends TestCase
             'tanggal-selesai' => $selesai,
         ]))
             ->assertOk()
-            ->assertSee('Pilih Car');
+            ->assertSee('Pilih Mobil');
 
         $this->get(route('customer.ketersediaan-mobil', [
             'id' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
-        ]))->assertOk()->assertSee('Car Tersedia');
+        ]))->assertOk()->assertSee('Mobil Tersedia');
 
         $this->get(route('customer.syarat'))->assertOk();
         $this->post(route('customer.syarat.store'), [])->assertSessionHasErrors('setuju_syarat');
@@ -202,7 +202,7 @@ class PemesananCarTest extends TestCase
             'id' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
-        ]))->assertOk()->assertSee('Car Tersedia');
+        ]))->assertOk()->assertSee('Mobil Tersedia');
     }
 
     public function test_halaman_qris_membuat_payment_sewa_dan_detail_qris(): void
@@ -462,6 +462,38 @@ class PemesananCarTest extends TestCase
             'handover_method' => null,
             'pickup_point' => 'Jl. Sudirman No. 2',
             'driver_fee' => 100000,
+        ]);
+    }
+
+    public function test_pembuatan_rental_menyimpan_late_fee_per_hour_sesuai_nominal_denda_mobil(): void
+    {
+        $customer = Account::factory()->create();
+        $mobil = Car::factory()->create([
+            'status' => 'Tersedia',
+            'nominal_denda' => 35000,
+        ]);
+
+        $this->actingAs($customer);
+        $this->simpanDraftHinggaDataDiri($mobil);
+
+        $this->post(route('customer.data-diri.store'), [
+            'nama_lengkap' => 'Aku Customer',
+            'nomor_hp' => '081234567890',
+            'nik' => '1234567890123456',
+            'foto_ktp' => UploadedFile::fake()->image('ktp.jpg'),
+            'foto_sim' => UploadedFile::fake()->image('sim.jpg'),
+            'swafoto' => UploadedFile::fake()->image('selfie.jpg'),
+        ])->assertRedirect(route('customer.ringkasan-pemesanan'));
+
+        $this->post(route('customer.ringkasan-pemesanan.store'))
+            ->assertRedirect(route('customer.pilihan-pembayaran'));
+
+        $rental = Rental::query()->firstOrFail();
+
+        $this->assertSame(35000, $rental->late_fee_per_hour);
+        $this->assertDatabaseHas('rental', [
+            'rental_id' => $rental->rental_id,
+            'late_fee_per_hour' => 35000,
         ]);
     }
 

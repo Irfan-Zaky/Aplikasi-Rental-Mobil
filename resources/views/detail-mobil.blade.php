@@ -13,7 +13,7 @@
 
     @include('components.admin-header', [
         'kicker' => 'MANAJEMEN ARMADA',
-        'judul' => 'Detail Car',
+        'judul' => 'Detail Mobil',
         'deskripsi' => 'Atur dan custom data mobil dengan baik',
     ])
 
@@ -23,7 +23,7 @@
                 <div class="col-12 col-lg-4">
                     <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5 class="fw-bold m-0 text-dark">Foto yang lain</h5>
+                            <h5 class="fw-bold m-0 text-dark">Foto Mobil</h5>
                             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-medium">Aktif</span>
                         </div>
 
@@ -61,7 +61,7 @@
                             <header class="mb-4">
                                 <h3 class="fw-bold text-dark">Informasi kendaraan</h3>
                                 <p class="text-muted small mb-1">Terakhir diperbarui {{ optional($mobil->updated_at ?? null)->format('d F Y') ?? '28 September 2026' }} oleh Admin Operasional.</p>
-                                <p class="text-secondary small fw-medium mb-0" id="kode-mobil">Kode_Car.{{ $mobil->kode_mobil }}</p>
+                                <p class="text-secondary small fw-medium mb-0" id="kode-mobil">Kode_Mobil. {{ $mobil->kode_mobil }}</p>
                             </header>
 
                             <div class="row g-3 mb-3">
@@ -71,7 +71,7 @@
                                 </div>
 
                                 <div class="col-12 col-md-6">
-                                    <label for="nama-mobil" class="form-label fw-medium small text-dark">Nama Car</label>
+                                    <label for="nama-mobil" class="form-label fw-medium small text-dark">Brand</label>
                                     <input type="text" name="nama" id="nama-mobil" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ $mobil->nama_mobil ?? '' }}" readonly />
                                 </div>
 
@@ -104,6 +104,41 @@
                                 <div class="col-12 col-md-6">
                                     <label for="plat-nomor" class="form-label fw-medium small text-dark">Nomor Polisi</label>
                                     <input type="text" name="plat" id="plat-nomor" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ $mobil->nomor_polisi ?? '' }}" readonly />
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="transmisi" class="form-label fw-medium small text-dark">Transmisi</label>
+                                    <select name="transmisi" id="transmisi" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm" disabled>
+                                        <option value="">Pilih Transmisi</option>
+                                        @foreach (config('car.transmisi') as $transmisi)
+                                            <option value="{{ $transmisi }}" @selected(($mobil->transmisi ?? '') === $transmisi)>{{ $transmisi }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="jenis-bahan-bakar" class="form-label fw-medium small text-dark">Jenis Bahan Bakar</label>
+                                    <select name="jenis_bahan_bakar" id="jenis-bahan-bakar" class="form-select bg-light border-1 py-2 px-3 rounded-pill shadow-sm" disabled>
+                                        <option value="">Pilih Jenis Bahan Bakar</option>
+                                        @foreach (config('car.bahan_bakar') as $bahan_bakar)
+                                            <option value="{{ $bahan_bakar }}" @selected(($mobil->jenis_bahan_bakar ?? '') === $bahan_bakar)>{{ $bahan_bakar }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="tahun-pembuatan" class="form-label fw-medium small text-dark">Tahun Kendaraan</label>
+                                    <input type="number" name="tahun_pembuatan" id="tahun-pembuatan" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ $mobil->tahun_pembuatan ?? '' }}" readonly />
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="nominal-denda" class="form-label fw-medium small text-dark">Nominal Denda Perjam</label>
+                                    <input type="text" name="nominal_denda" id="nominal-denda" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="Rp {{ number_format($mobil->nominal_denda ?? 0, 0, ',', '.') }}" readonly />
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="kapasitas-penumpang" class="form-label fw-medium small text-dark">Kapasitas Penumpang</label>
+                                    <input type="number" name="kapasitas_penumpang" id="kapasitas-penumpang" class="form-control bg-light border-1 py-2 px-3 rounded-pill shadow-sm" value="{{ $mobil->kapasitas_penumpang ?? '' }}" readonly />
                                 </div>
                             </div>
 

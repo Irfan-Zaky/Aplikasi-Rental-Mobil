@@ -36,7 +36,7 @@
             ])) }}" aria-label="Kembali ke Katalog"
                 class="position-absolute start-0 ms-3 d-flex align-items-center justify-content-center rounded-circle bg-light text-decoration-none text-dark fw-bold fs-3 pb-1"
                 style="width: 40px; height: 40px; color: #0b1d33;">&lsaquo;</a>
-            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Detail Car</h2>
+            <h2 class="fs-3 fw-bold m-0" style="color: #0b1d33;">Detail Mobil</h2>
         </div>
     </nav>
 
@@ -125,7 +125,7 @@
                 </div>
 
                 <p id="kategori-mobil" class="text-muted small mb-3">
-                    {{ $mobil?->jenis ?? '-' }} &middot; {{ $mobil?->spesifikasi ?? '-' }}
+                    {{ $mobil?->jenis ?? '-' }} &middot; {{ $mobil?->transmisi ?? '-' }} {{ $mobil->kapasitas_penumpang ? ', '.$mobil->kapasitas_penumpang.' Kursi' : '' }} {{ ', '.$mobil->jenis_bahan_bakar ?? '-' }} {{ ', '.$mobil->tahun_pembuatan ?? '-' }}
                 </p>
                 <p id="harga-mobil" class="text-dark fs-5 fw-bold">
                     {{ $mobil ? 'Rp '.number_format($mobil->harga_sewa, 0, ',', '.') : 'Rp -' }} / hari
@@ -137,17 +137,13 @@
             <h2 class="px-3 mb-3 mt-3 fw-bold h3">Spesifikasi</h2>
             <p class="px-3 mt-1 h6 my-2">
                 <span class="fw-bold h6">Kapasitas Penumpang : <span id="spec-kursi"
-                        class="text-muted h6">{{ $mobil?->kursi ?? '-' }}</span></span><br>
+                        class="text-muted h6">{{ $mobil?->kapasitas_penumpang ?? '-' }}</span></span><br>
                 <span class="fw-bold h6">Transmisi : <span id="spec-transmisi"
                         class="text-muted h6">{{ $mobil?->transmisi ?? '-' }}</span></span><br>
                 <span class="fw-bold h6">Bahan Bakar : <span id="spec-bbm"
-                        class="text-muted h6">{{ $mobil?->bbm ?? '-' }}</span></span><br>
-                <span class="fw-bold h6">Kapasitas Mesin : <span id="spec-mesin"
-                        class="text-muted h6">{{ $mobil?->mesin ?? '-' }}</span></span><br>
-                <span class="fw-bold h6">Fitur Kenyamanan : <span id="spec-kenyamanan"
-                        class="text-muted h6">{{ $mobil?->kenyamanan ?? '-' }}</span></span><br>
-                <span class="fw-bold h6">Fitur Keamanan : <span id="spec-keamanan"
-                        class="text-muted h6">{{ $mobil?->keamanan ?? '-' }}</span></span>
+                        class="text-muted h6">{{ $mobil?->jenis_bahan_bakar ?? '-' }}</span></span><br>
+                <span class="fw-bold h6">Tahun Pembuatan : <span id="spec-mesin"
+                        class="text-muted h6">{{ $mobil?->tahun_pembuatan ?? '-' }}</span></span><br>
                 <br><br>
                 <span id="deskripsi-mobil" class="h6">{{ $mobil?->deskripsi ?? $mobil?->spesifikasi ?? '-' }}</span>
             </p>
@@ -164,7 +160,7 @@
                 <div class="container p-0">
                     <button type="submit" @disabled(! $bisaLanjut)
                         class="btn text-white w-100 py-3 rounded-1 fw-bold d-flex align-items-center justify-content-center gap-2"
-                        style="background-color: {{ $bisaLanjut ? '#0b1d33' : '#9aa4b1' }};"> {{ $dapatDipesan ? 'Pilih Car' : 'Tidak Tersedia' }}
+                        style="background-color: {{ $bisaLanjut ? '#0b1d33' : '#9aa4b1' }};"> {{ $dapatDipesan ? 'Pilih Mobil' : 'Tidak Tersedia' }}
                         <img src="{{ asset('img/detail mobil/panah-kanan.svg') }}" alt="lanjut" width="18"
                             height="18" />
                     </button>
