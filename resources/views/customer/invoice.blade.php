@@ -80,6 +80,10 @@
                     class="fw-semibold">{{ $invoice['tanggal_sewa'] }}</span></div>
             <div class="d-flex justify-content-between small"><span class="text-secondary">Layanan</span><span
                     class="fw-semibold">{{ $invoice['layanan'] }}</span></div>
+            @if ($invoice['layanan'] === 'Dengan Sopir')
+                <div class="d-flex justify-content-between small"><span class="text-secondary">Kontak Sopir</span><span
+                        class="fw-semibold">{{ $invoice['kontak_sopir'] }}</span></div>
+            @endif
         </section>
 
         <section class="bg-white border rounded-4 p-3 d-flex flex-column gap-2">

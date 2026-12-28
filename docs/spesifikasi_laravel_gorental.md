@@ -511,7 +511,7 @@ public function isAvailable(Car $car, Carbon $start, Carbon $end): bool
   - Hanya jika `payment.status` ∈ {`menunggu_konfirmasi`} untuk QRIS atau saat kode tunai sudah dicek admin.
   - Set `payment.status = berhasil`, isi `confirmed_by`, `confirmed_at`, `payment_date`.
   - Generate `booking_code` unik (`BK-` + 6 karakter alfanumerik kapital, ulangi bila bentrok).
-  - `changeStatus(PembayaranBerhasil)`. Invoice berisi kode booking dan nomor HP sopir/admin.
+  - `changeStatus(PembayaranBerhasil)`. Invoice berisi kode booking dan nomor HP admin (`config('rental.contact_phone')`).
 - `complete(Rental $rental, ?int $lateFee)`
   - Bila `now() > end_date` → wajib isi `late_fee` (S-09), simpan ke `rental.late_fee`.
   - `changeStatus(Selesai)`; set `car.status = tersedia`.

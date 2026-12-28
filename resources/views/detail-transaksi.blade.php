@@ -242,7 +242,9 @@
                     </div>
                     <div class="modal-body">
                         <p class="text-muted small mb-3">
-                            Keterlambatan {{ $lamaTerlambat }} hari. Denda dihitung otomatis oleh sistem.
+                            Keterlambatan {{ $lamaTerlambat }}.
+                            nominal denda per jam: Rp {{ number_format($nominalDenda, 0, ',', '.') }}.
+                            Denda dihitung otomatis oleh sistem.
                         </p>
                         <div class="alert alert-warning fw-bold mb-0">
                             Rp {{ number_format($dendaOtomatis, 0, ',', '.') }}

@@ -139,7 +139,7 @@ Wajib dalam satu `DB::transaction`:
 | Invoice | `INV-` + tahun + urut | `rental.invoice_number` | Bersamaan dengan kode booking |
 | Tunai | `TNI-XXXX-XXXX` (X = huruf atau angka) | `cash.payment_code` | Customer memilih Tunai |
 
-Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel sendiri. Kontak di invoice: `add_on.driver_phone` bila dengan sopir, selain itu `config('rental.contact_phone')`.
+Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel sendiri. Kontak di invoice: `config('rental.contact_phone')`.
 
 ### 3.6 Scheduler
 
@@ -155,7 +155,7 @@ Semua kode unik. Invoice dibuat dari data rental (halaman/PDF), bukan tabel send
 | Key | Dipakai untuk |
 |---|---|
 | `rental.driver_fee_per_day` | Biaya sopir. |
-| `rental.contact_phone` | Kontak invoice tanpa sopir. |
+| `rental.contact_phone` | Kontak admin di invoice. |
 | `rental.pending_ttl_minutes` | Batas rental sebelum metode bayar dipilih. |
 | `rental.qris_ttl_minutes` | Batas QRIS dan `custom_expiry` Midtrans. |
 | `rental.cash_ttl_hours` | Batas pembayaran Tunai. |

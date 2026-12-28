@@ -130,7 +130,25 @@
                     </div>
                 @endif
 
+                @if ($pesanan->layanan === 'Dengan Sopir')
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Kontak Rental</span>
+                        <strong id="info-kontak-sopir" class="text-dark">{{ $pesanan->kontak_sopir }}</strong>
+                    </div>
+                @endif
+
                 @if (filled(data_get($pesanan, 'denda')))
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Nominal Denda Per Jam</span>
+                        <strong id="info-denda" class="text-danger">{{ data_get($pesanan, 'denda_perjam') }}</strong>
+                    </div>
+
+                    {{-- durasi keterlambatan --}}
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Durasi Keterlambatan</span>
+                        <strong id="info-denda" class="text-danger">{{ data_get($pesanan, 'durasi_keterlambatan') }}</strong>
+                    </div>
+                    
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted small">Denda keterlambatan</span>
                         <strong id="info-denda" class="text-danger">{{ data_get($pesanan, 'denda') }}</strong>

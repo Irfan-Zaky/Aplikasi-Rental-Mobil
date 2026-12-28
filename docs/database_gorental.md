@@ -163,8 +163,6 @@ Index: `(car_id, start_date, end_date)`, `(account_id, status)`, `(status)`.
 | handover_method | varchar(20) | ya | `Diantar` / `Ambil di garasi`. Null bila dengan sopir |
 | pickup_point | varchar(255) | ya | Alamat antar/jemput. Null bila `Ambil di garasi` |
 | driver_fee | unsignedInteger | tidak | Default 0. `0` bila lepas kunci |
-| driver_name | varchar(100) | ya | Diisi admin bila dengan sopir |
-| driver_phone | varchar(15) | ya | Tampil di invoice |
 | timestamps | | | |
 
 Satu baris dibuat untuk **setiap** rental.
@@ -253,7 +251,7 @@ Jangan membuat migration untuk kolom verifikasi di `account` (lihat bagian 4).
 | Key | Dipakai untuk |
 |---|---|
 | `rental.driver_fee_per_day` | `add_on.driver_fee = nilai × duration` bila dengan sopir |
-| `rental.contact_phone` | Kontak admin di invoice bila tanpa sopir |
+| `rental.contact_phone` | Kontak admin di invoice |
 | `rental.pending_ttl_minutes` (30) | `rental.expires_at` saat rental dibuat, sebelum metode bayar dipilih |
 | `rental.qris_ttl_minutes` (10) | `payment.expires_at` QRIS dan `custom_expiry` Midtrans |
 | `rental.cash_ttl_hours` (3) | `payment.expires_at` tunai |

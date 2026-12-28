@@ -176,6 +176,18 @@ class CustomerController extends Controller
             ? route('customer.invoice', ['id' => $rental->rental_id])
             : null;
 
+        $kontakSopir = config('rental.contact_phone');
+
+        $durasiKeterlambatan = null;
+        $waktuKembali = $rental->returned_at
+            ?? ($rental->status === RentalStatus::Terlambat ? now() : null);
+
+        if ($waktuKembali && $waktuKembali->gt($rental->end_date)) {
+            $menit = $rental->end_date->diffInMinutes($waktuKembali);
+            $jam = (int) max(1, ceil($menit / 60));
+            $durasiKeterlambatan = "{$jam} jam";
+        }
+
         $pesanan = (object) [
             'id' => $rental->rental_id,
             'tahap' => $tahap,
@@ -194,6 +206,8 @@ class CustomerController extends Controller
             'subtotal' => $this->rupiah($rental->subtotal),
             'biaya_sopir' => $driverFee > 0 ? $this->rupiah($driverFee) : null,
             'denda' => $lateFee > 0 ? $this->rupiah($lateFee) : null,
+            'denda_perjam' => $lateFee > 0 ? $this->rupiah($rental->late_fee_per_hour) : null,
+            'durasi_keterlambatan' => $lateFee > 0 ? $durasiKeterlambatan : null,
             'total_biaya' => $this->rupiah($total),
             'status' => $rental->status->value,
             'metode' => $paymentSewa?->method?->value ?? '-',
@@ -202,6 +216,7 @@ class CustomerController extends Controller
             'dibatalkan' => $dibatalkan,
             'cancel_reason' => $rental->cancel_reason,
             'cancelled_at' => $rental->cancelled_at?->timezone('Asia/Jakarta')->translatedFormat('d M Y · H.i'),
+            'kontak_sopir' => $kontakSopir,
         ];
 
         return view('customer.detail-pesanan', [
@@ -230,6 +245,7 @@ class CustomerController extends Controller
         $paymentSewa = $rental->payments->firstWhere('type', PaymentType::Sewa);
         $driverFee = (int) ($rental->addOn?->driver_fee ?? 0);
         $lateFee = $rental->late_fee ?? 0;
+        $kontakSopir = config('rental.contact_phone');
 
         return view('customer.invoice', [
             'invoice' => [
@@ -248,6 +264,7 @@ class CustomerController extends Controller
                 'biaya_tambahan_label' => 'Biaya sopir',
                 'biaya_tambahan' => $driverFee > 0 ? $this->rupiah($driverFee) : null,
                 'denda' => $lateFee > 0 ? $this->rupiah($lateFee) : null,
+                'kontak_sopir' => $kontakSopir,
                 'kembali_url' => route('customer.detail-pesanan', ['id' => $rental->rental_id]),
             ],
         ]);

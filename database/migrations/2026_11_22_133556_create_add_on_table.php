@@ -16,8 +16,8 @@ return new class extends Migration
             $table->string('handover_method', 20)->nullable();
             $table->string('pickup_point')->nullable();
             $table->unsignedInteger('driver_fee')->default(0);
-            $table->string('driver_name', 100)->nullable();
-            $table->string('driver_phone', 15)->nullable();
+            // $table->string('driver_name', 100)->nullable();
+            // $table->string('driver_phone', 15)->nullable();
             $table->timestamps();
         });
     }

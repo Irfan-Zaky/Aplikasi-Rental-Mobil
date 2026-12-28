@@ -1044,8 +1044,8 @@ class TransaksiSeeder extends Seeder
             'handover_method' => $data['handover_method'] ?? null,
             'pickup_point' => $data['pickup_point'] ?? null,
             'driver_fee' => $data['driver_fee'] ?? 0,
-            'driver_name' => empty($data['self_driver']) ? 'Sopir GoRental' : null,
-            'driver_phone' => empty($data['self_driver']) ? '081299998888' : null,
+            // 'driver_name' => empty($data['self_driver']) ? 'Sopir GoRental' : null,
+            // 'driver_phone' => empty($data['self_driver']) ? '081299998888' : null,
         ]);
 
         // Payment Sewa

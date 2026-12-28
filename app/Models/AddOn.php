@@ -37,8 +37,8 @@ class AddOn extends Model
         'handover_method',
         'pickup_point',
         'driver_fee',
-        'driver_name',
-        'driver_phone',
+        // 'driver_name',
+        // 'driver_phone',
     ];
 
     /** @return array<string, string> */

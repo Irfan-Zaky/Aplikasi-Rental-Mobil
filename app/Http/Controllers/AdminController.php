@@ -183,6 +183,23 @@ class AdminController extends Controller
         $sudahSerahTerima = $rental->bookingHistories
             ->contains(fn ($history): bool => $history->note === self::CATATAN_SERAH_TERIMA);
 
+
+        $now = now();
+        $terlambat = $now->greaterThan($rental->end_date);
+        $lamaTerlambat = null;
+
+        if ($terlambat) {
+            $totalJam = (int) max(1, ceil($rental->end_date->diffInMinutes($now) / 60));
+            $hari = intdiv($totalJam, 24);
+            $sisaJam = $totalJam % 24;
+
+            $lamaTerlambat = match (true) {
+                $hari === 0 => "{$sisaJam} jam",
+                $sisaJam === 0 => "{$hari} hari",
+                default => "{$hari} hari {$sisaJam} jam",
+            };
+        }
+
         return view('detail-transaksi', [
             'transaksi' => $transaksiObj,
             'rental' => $rental,
@@ -198,7 +215,9 @@ class AdminController extends Controller
                 RentalStatus::PembayaranBerhasil,
             ], true),
             'terlambat' => $terlambat,
-            'lamaTerlambat' => max(1, (int) $rental->end_date->diffInDays(now())),
+            // 'lamaTerlambat' => max(1, (int) $rental->end_date->diffInDays(now())),
+            'lamaTerlambat' => $lamaTerlambat,
+            'nominalDenda' => $rental->late_fee_per_hour ?? 0,
             'dendaOtomatis' => $this->lateFeeCalculator->hitung(
                 $rental->end_date,
                 (int) ($rental->late_fee_per_hour ?? 0)

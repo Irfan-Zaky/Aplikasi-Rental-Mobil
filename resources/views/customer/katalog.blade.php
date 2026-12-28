@@ -36,32 +36,44 @@
                 <div class="row justify-content-between">
                     <div class="col-12 col-md-8 col-lg-6">
                         <div class="p-3 rounded-4 border-0 mb-3" style="background-color: white; max-width: 480px;">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <div class="d-flex align-items-center gap-2">
-                                    <i class="bi bi-calendar-event text-primary fs-5"></i>
-                                    <h2 class="h6 fw-bold mb-0 text-dark">Tanggal sewa</h2>
-                                </div>
+                            <div id="btn-ubah-tanggal">
+                                <div class="d-flex justify-content-between align-items-center mb-3" >
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-calendar-event text-primary fs-5"></i>
+                                        <h2 class="h6 fw-bold mb-0 text-dark">Tanggal sewa</h2>
+                                    </div>
 
-                                <button id="btn-ubah-tanggal" type="button"
-                                    class="btn btn-link p-0 text-primary fw-bold text-decoration-none small">Ubah</button>
-                                <input type="text" id="jangkar-kalender" class="d-none">
-                                <input type="hidden" name="tanggal_mulai" id="input-tanggal-mulai"
-                                    form="form-filter-katalog" value="{{ $tanggalMulai ?? '' }}">
-                                <input type="hidden" name="tanggal_selesai" id="input-tanggal-selesai"
-                                    form="form-filter-katalog" value="{{ $tanggalSelesai ?? '' }}">
+                                    <button id="" type="button"
+                                        class="btn btn-link p-0 text-primary fw-bold text-decoration-none small">Ubah</button>
+                                    <input type="text" id="jangkar-kalender" class="d-none">
+                                    <input type="hidden" name="tanggal_mulai" id="input-tanggal-mulai"
+                                        form="form-filter-katalog" value="{{ $tanggalMulai ?? '' }}">
+                                    <input type="hidden" name="tanggal_selesai" id="input-tanggal-selesai"
+                                        form="form-filter-katalog" value="{{ $tanggalSelesai ?? '' }}">
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="bg-white rounded-3 p-3 flex-fill">
+                                        <p class="text-secondary small mb-1">Mulai</p>
+                                        <p id="teks-tgl-mulai" class="fw-bold text-dark mb-0">
+                                            {{ filled($tanggalMulai ?? null) ? \Carbon\Carbon::parse($tanggalMulai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
+                                    </div>
+                                    <i class="bi bi-arrow-right text-primary fs-5 px-1"></i>
+                                    <div class="bg-white rounded-3 p-3 flex-fill">
+                                        <p class="text-secondary small mb-1">Selesai</p>
+                                        <p id="teks-tgl-selesai" class="fw-bold text-dark mb-0">
+                                            {{ filled($tanggalSelesai ?? null) ? \Carbon\Carbon::parse($tanggalSelesai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="bg-white rounded-3 p-3 flex-fill">
-                                    <p class="text-secondary small mb-1">Mulai</p>
-                                    <p id="teks-tgl-mulai" class="fw-bold text-dark mb-0">
-                                        {{ filled($tanggalMulai ?? null) ? \Carbon\Carbon::parse($tanggalMulai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
-                                </div>
-                                <i class="bi bi-arrow-right text-primary fs-5 px-1"></i>
-                                <div class="bg-white rounded-3 p-3 flex-fill">
-                                    <p class="text-secondary small mb-1">Selesai</p>
-                                    <p id="teks-tgl-selesai" class="fw-bold text-dark mb-0">
-                                        {{ filled($tanggalSelesai ?? null) ? \Carbon\Carbon::parse($tanggalSelesai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
-                                </div>
+                            {{-- input jam mulai saja --}}
+                            <div class="mt-3 p-3 rounded-3 bg-light">
+                                <label for="jam-mulai"
+                                    class="form-label small fw-semibold text-dark mb-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-clock" style="color: #ff7a3d;" aria-hidden="true"></i>
+                                    Jam Mulai
+                                </label>
+                                <input type="time" class="form-control border-0 rounded-3 shadow-sm" id="jam-mulai"
+                                    name="jam_mulai" value="{{ $jamMulai ?? '' }}">
                             </div>
                             <div class="d-flex align-items-center gap-2 mt-3">
                                 <button type="submit" form="form-filter-katalog" id="btn-terapkan-tanggal"
