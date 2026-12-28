@@ -16,8 +16,9 @@
         $selectedJenis = $selectedJenis ?? request('jenis', '');
         $hargaMin = $hargaMin ?? request('harga_min');
         $hargaMax = $hargaMax ?? request('harga_max');
+        $jamMulai = $jamMulai ?? '';
         $isFilterAktif = $isFilterAktif ?? (
-            filled($keyword) || filled($selectedMerk) || filled($selectedJenis) || filled($hargaMin) || filled($hargaMax)
+            filled($keyword) || filled($selectedMerk) || filled($selectedJenis) || filled($hargaMin) || filled($hargaMax) || filled($jamMulai)
         );
         $jumlahCar = $cars->count();
     @endphp
@@ -55,13 +56,13 @@
                                     <div class="bg-white rounded-3 p-3 flex-fill">
                                         <p class="text-secondary small mb-1">Mulai</p>
                                         <p id="teks-tgl-mulai" class="fw-bold text-dark mb-0">
-                                            {{ filled($tanggalMulai ?? null) ? \Carbon\Carbon::parse($tanggalMulai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
+                                            {{ filled($labelTanggalMulai ?? null) ? $labelTanggalMulai : 'Pilih tanggal' }}</p>
                                     </div>
                                     <i class="bi bi-arrow-right text-primary fs-5 px-1"></i>
                                     <div class="bg-white rounded-3 p-3 flex-fill">
                                         <p class="text-secondary small mb-1">Selesai</p>
                                         <p id="teks-tgl-selesai" class="fw-bold text-dark mb-0">
-                                            {{ filled($tanggalSelesai ?? null) ? \Carbon\Carbon::parse($tanggalSelesai)->translatedFormat('d M Y') : 'Pilih tanggal' }}</p>
+                                            {{ filled($labelTanggalSelesai ?? null) ? $labelTanggalSelesai : 'Pilih tanggal' }}</p>
                                     </div>
                                 </div>
                             </div>
@@ -73,22 +74,22 @@
                                     Jam Mulai
                                 </label>
                                 <input type="time" class="form-control border-0 rounded-3 shadow-sm" id="jam-mulai"
-                                    name="jam_mulai" value="{{ $jamMulai ?? '' }}">
+                                    name="jam_mulai" form="form-filter-katalog" value="{{ $jamMulai }}">
                             </div>
                             <div class="d-flex align-items-center gap-2 mt-3">
                                 <button type="submit" form="form-filter-katalog" id="btn-terapkan-tanggal"
                                     class="btn text-white rounded-pill px-4 py-2 fw-semibold flex-fill"
                                     style="background-color: #ff7a3d;"
-                                    @disabled(! (filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null)))>
+                                    @disabled(! (filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null) && filled($jamMulai)))>
                                     Terapkan
                                 </button>
-                                @if (filled($tanggalMulai ?? null) || filled($tanggalSelesai ?? null))
-                                    <a href="{{ request()->fullUrlWithQuery(['tanggal_mulai' => null, 'tanggal_selesai' => null]) }}"
+                                @if (filled($tanggalMulai ?? null) || filled($tanggalSelesai ?? null) || filled($jamMulai))
+                                    <a href="{{ request()->fullUrlWithQuery(['tanggal_mulai' => null, 'tanggal_selesai' => null, 'jam_mulai' => null]) }}"
                                         class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-medium text-decoration-none">Hapus</a>
                                 @endif
                             </div>
                             <p id="info-rentang-tanggal" class="text-secondary small mb-0 mt-2">
-                                Pilih tanggal mulai dan selesai, lalu tekan <strong>Terapkan</strong>. Mobil yang sudah dibooking tetap tampil dengan status <strong>Disewa</strong>.
+                                Pilih tanggal mulai, tanggal selesai, dan jam mulai, lalu tekan <strong>Terapkan</strong>. Mobil yang sudah dibooking tetap tampil dengan status <strong>Disewa</strong>.
                             </p>
                         </div>
                     </div>
@@ -299,7 +300,7 @@
 
                 <div id="daftar-mobil">
                     @php
-                        $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+                        $adaFilterTanggal = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null) && filled($jamMulai);
                     @endphp
 
                     @forelse ($cars as $mobil)
@@ -327,6 +328,7 @@
                                     'mobil' => $mobil->car_id,
                                     'tanggal-mulai' => $tanggalMulai ?? null,
                                     'tanggal-selesai' => $tanggalSelesai ?? null,
+                                    'jam-mulai' => $jamMulai,
                                 ])) }}" @endif
                                 class="text-decoration-none text-dark d-flex align-items-center gap-3 {{ $dapatDipesan ? '' : 'pe-none opacity-75' }}"
                                 @if (! $dapatDipesan) aria-disabled="true" tabindex="-1" @endif>

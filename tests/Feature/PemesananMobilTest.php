@@ -11,6 +11,7 @@ use App\Models\Account;
 use App\Models\Car;
 use App\Models\Payment;
 use App\Models\Rental;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
@@ -43,6 +44,9 @@ class PemesananCarTest extends TestCase
         ]);
         $mulai = now()->addDay()->toDateString();
         $selesai = now()->addDays(2)->toDateString();
+        $tanggalMulai = Carbon::createFromFormat('Y-m-d', $mulai)->setTime(10, 0);
+        $tanggalSelesai = Carbon::createFromFormat('Y-m-d', $selesai)->setTime(10, 0)->addDay();
+        $labelTanggal = $tanggalMulai->format('d M Y H:i').' – '.$tanggalSelesai->format('d M Y H:i');
 
         $this->actingAs($customer);
 
@@ -50,6 +54,7 @@ class PemesananCarTest extends TestCase
             'mobil' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
+            'jam-mulai' => '10:00',
         ]))
             ->assertOk()
             ->assertSee('Pilih Mobil');
@@ -58,6 +63,7 @@ class PemesananCarTest extends TestCase
             'id' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
+            'jam-mulai' => '10:00',
         ]))->assertOk()->assertSee('Mobil Tersedia');
 
         $this->get(route('customer.syarat'))->assertOk();
@@ -93,7 +99,8 @@ class PemesananCarTest extends TestCase
         $this->get(route('customer.ringkasan-pemesanan'))
             ->assertOk()
             ->assertSee('Aku Customer')
-            ->assertSee('Rp 1.000.000');
+            ->assertSee('Rp 1.000.000')
+            ->assertSee($labelTanggal);
 
         $this->post(route('customer.ringkasan-pemesanan.store'))
             ->assertRedirect(route('customer.pilihan-pembayaran'));
@@ -102,6 +109,8 @@ class PemesananCarTest extends TestCase
 
         $this->assertSame(RentalStatus::MenungguPembayaran, $rental->status);
         $this->assertStringStartsWith('TRX-', $rental->trx_code);
+        $this->assertSame($tanggalMulai->toDateTimeString(), $rental->start_date->toDateTimeString());
+        $this->assertSame($tanggalSelesai->toDateTimeString(), $rental->end_date->toDateTimeString());
         $this->assertSame(2, $rental->duration);
         $this->assertSame(500000, $rental->price_per_day);
         $this->assertSame(1000000, $rental->subtotal);
@@ -133,7 +142,10 @@ class PemesananCarTest extends TestCase
         Storage::disk('local')->assertExists($rental->customer_sim_photo);
         Storage::disk('local')->assertExists($rental->customer_selfie_photo);
 
-        $this->get(route('customer.pilihan-pembayaran'))->assertOk()->assertSee('Rp 1.000.000');
+        $this->get(route('customer.pilihan-pembayaran'))
+            ->assertOk()
+            ->assertSee('Rp 1.000.000')
+            ->assertSee($labelTanggal);
     }
 
     public function test_data_diri_tidak_valid_tidak_melanjutkan_pemesanan(): void
@@ -172,6 +184,7 @@ class PemesananCarTest extends TestCase
             'id' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
+            'jam-mulai' => '10:00',
         ];
 
         $this->actingAs($customer)->get(route('customer.ketersediaan-mobil', $query))
@@ -179,6 +192,7 @@ class PemesananCarTest extends TestCase
                 'mobil' => $mobil->car_id,
                 'tanggal-mulai' => $mulai,
                 'tanggal-selesai' => $selesai,
+                'jam-mulai' => '10:00',
             ]))
             ->assertSessionHas('modal_tidak_tersedia');
     }
@@ -202,6 +216,7 @@ class PemesananCarTest extends TestCase
             'id' => $mobil->car_id,
             'tanggal-mulai' => $mulai,
             'tanggal-selesai' => $selesai,
+            'jam-mulai' => '10:00',
         ]))->assertOk()->assertSee('Mobil Tersedia');
     }
 
@@ -517,6 +532,7 @@ class PemesananCarTest extends TestCase
             'id' => $mobil->car_id,
             'tanggal-mulai' => now()->addDay()->toDateString(),
             'tanggal-selesai' => now()->addDays(2)->toDateString(),
+            'jam-mulai' => '10:00',
         ]))->assertOk();
 
         $this->post(route('customer.syarat.store'), ['setuju_syarat' => '1'])

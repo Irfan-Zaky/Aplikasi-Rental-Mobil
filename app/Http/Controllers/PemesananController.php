@@ -17,6 +17,7 @@ use App\Models\Payment;
 use App\Models\Rental;
 use App\Services\Midtrans\MidtransClient;
 use App\Services\Payment\PaymentExpiryService;
+use App\Services\Rental\RentangSewa;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -46,6 +48,7 @@ class PemesananController extends Controller
     public function __construct(
         private MidtransClient $midtrans,
         private PaymentExpiryService $paymentExpiry,
+        private RentangSewa $rentangSewa,
     ) {}
 
     /**
@@ -61,22 +64,24 @@ class PemesananController extends Controller
 
         $tanggalMulai = $request->string('tanggal-mulai')->toString();
         $tanggalSelesai = $request->string('tanggal-selesai')->toString();
+        $jamMulai = $this->jamMulaiDariRequest($request);
 
         return view('customer.detail-mobil', [
             'mobil' => $mobil,
             'tanggalMulai' => $tanggalMulai,
             'tanggalSelesai' => $tanggalSelesai,
-            'dapatDipesan' => $this->mobilDapatDipesan($mobil, $tanggalMulai, $tanggalSelesai),
+            'jamMulai' => $jamMulai,
+            'dapatDipesan' => $this->mobilDapatDipesan($mobil, $tanggalMulai, $jamMulai, $tanggalSelesai),
         ]);
     }
 
     /**
      * Menentukan apakah tombol "Pilih Car" di halaman detail bisa dipakai.
      *
-     * Tanggal yang kosong/tidak valid sengaja dianggap boleh; validasi tanggal
+     * Tanggal/jam yang kosong atau tidak valid sengaja dianggap boleh; validasi
      * yang sebenarnya dilakukan di langkah pilih tanggal dan cek ketersediaan.
      */
-    private function mobilDapatDipesan(Car $mobil, string $mulai, string $selesai): bool
+    private function mobilDapatDipesan(Car $mobil, string $mulai, string $jamMulai, string $selesai): bool
     {
         if ($mobil->status === CarStatus::Perbaikan->value) {
             return false;
@@ -87,17 +92,12 @@ class PemesananController extends Controller
         }
 
         try {
-            $start = Carbon::createFromFormat('!Y-m-d', $mulai)->startOfDay();
-            $end = Carbon::createFromFormat('!Y-m-d', $selesai)->endOfDay();
+            $rentang = $this->rentangSewa->hitung($mulai, $jamMulai === '' ? '00:00' : $jamMulai, $selesai);
         } catch (Throwable) {
             return true;
         }
 
-        if ($end->lessThan($start)) {
-            return true;
-        }
-
-        return $mobil->tersediaUntukRentang($start, $end);
+        return $mobil->tersediaUntukRentang($rentang['start'], $rentang['end']);
     }
 
     /**
@@ -111,14 +111,26 @@ class PemesananController extends Controller
     {
         $validated = $request->validate([
             'id' => ['required', 'integer', 'exists:car,car_id'],
-            'tanggal-mulai' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'tanggal-mulai' => ['required', 'date_format:Y-m-d'],
+            'jam-mulai' => ['required', 'date_format:H:i'],
             'tanggal-selesai' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal-mulai'],
         ]);
 
         $mobil = Car::tampilDiKatalog()->findOrFail($validated['id']);
-        $start = Carbon::parse($validated['tanggal-mulai'])->startOfDay();
-        $end = Carbon::parse($validated['tanggal-selesai'])->endOfDay();
-        $durasi = $this->hitungDurasi($start, $end);
+        $rentang = $this->rentangSewa->hitung(
+            $validated['tanggal-mulai'],
+            $validated['jam-mulai'],
+            $validated['tanggal-selesai'],
+        );
+        $start = $rentang['start'];
+        $end = $rentang['end'];
+        $durasi = $rentang['duration'];
+
+        if ($start->isBefore(now())) {
+            throw ValidationException::withMessages([
+                'tanggal-mulai' => 'Waktu mulai tidak boleh di masa lalu.',
+            ]);
+        }
 
         // Pengecekan ulang di server, bukan hanya mengandalkan badge di katalog.
         if (! $this->mobilTersedia($mobil, $start, $end)) {
@@ -126,10 +138,11 @@ class PemesananController extends Controller
                 'mobil' => $mobil->car_id,
                 'tanggal-mulai' => $validated['tanggal-mulai'],
                 'tanggal-selesai' => $validated['tanggal-selesai'],
+                'jam-mulai' => $validated['jam-mulai'],
             ])->with('modal_tidak_tersedia', [
                 'nama_mobil' => $mobil->merk.' '.$mobil->nama_mobil,
-                'tanggal_mulai' => $start->format('d M Y'),
-                'tanggal_selesai' => $end->format('d M Y'),
+                'tanggal_mulai' => $start->format('d M Y H:i'),
+                'tanggal_selesai' => $end->format('d M Y H:i'),
             ]);
         }
 
@@ -145,12 +158,18 @@ class PemesananController extends Controller
             'duration' => $durasi,
             'price_per_day' => $mobil->harga_sewa,
             'subtotal' => $durasi * $mobil->harga_sewa,
+            'tanggal_mulai' => $validated['tanggal-mulai'],
+            'tanggal_selesai' => $validated['tanggal-selesai'],
+            'jam_mulai' => $validated['jam-mulai'],
         ]);
 
         return view('customer.ketersediaan-mobil', [
             'mobil' => $mobil,
-            'tanggalMulai' => $start->toDateString(),
-            'tanggalSelesai' => $end->toDateString(),
+            'tanggalMulai' => $start->format('d M Y H:i'),
+            'tanggalSelesai' => $end->format('d M Y H:i'),
+            'tanggalMulaiInput' => $validated['tanggal-mulai'],
+            'tanggalSelesaiInput' => $validated['tanggal-selesai'],
+            'jamMulai' => $validated['jam-mulai'],
             'durasi' => $durasi.' hari',
             'estimasiBiaya' => $this->rupiah($durasi * $mobil->harga_sewa),
         ]);
@@ -169,8 +188,8 @@ class PemesananController extends Controller
         $denda_terlambat = $this->rupiah(Car::find($this->draft('car_id'))->nominal_denda);
 
         return view('customer.syarat-dan-ketentuan', [
-            'draft' => $this->draft(), 
-            'denda_terlambat' => $denda_terlambat
+            'draft' => $this->draft(),
+            'denda_terlambat' => $denda_terlambat,
         ]);
     }
 
@@ -854,6 +873,20 @@ class PemesananController extends Controller
     }
 
     /**
+     * Membaca jam mulai dari request dengan dukungan dua gaya nama parameter.
+     */
+    private function jamMulaiDariRequest(Request $request): string
+    {
+        $jamMulai = $request->string('jam-mulai')->trim()->toString();
+
+        if ($jamMulai === '') {
+            $jamMulai = $request->string('jam_mulai')->trim()->toString();
+        }
+
+        return $jamMulai;
+    }
+
+    /**
      * Cek ketersediaan satu mobil lewat scope yang sama dengan katalog.
      */
     private function mobilTersedia(Car $mobil, Carbon $start, Carbon $end): bool
@@ -893,8 +926,8 @@ class PemesananController extends Controller
             'foto' => $mobil->fotoUtama?->path_foto,
             'nama_mobil' => $mobil->merk.' '.$mobil->nama_mobil,
             'harga_mobil' => $this->rupiah($mobil->harga_sewa),
-            'tanggal' => Carbon::parse($this->draft('start_date'))->format('d M Y')
-                .' - '.Carbon::parse($this->draft('end_date'))->format('d M Y'),
+            'tanggal' => Carbon::parse($this->draft('start_date'))->format('d M Y H:i')
+                .' – '.Carbon::parse($this->draft('end_date'))->format('d M Y H:i'),
             'durasi' => $durasi.' hari',
             'layanan' => $this->draft('self_driver') ? 'Lepas Kunci' : 'Dengan Sopir',
             'penerimaan' => $this->draft('handover_method') ?? 'Dijemput sopir',
@@ -916,7 +949,7 @@ class PemesananController extends Controller
             'foto' => $rental->mobil?->fotoUtama?->path_foto,
             'nama_mobil' => $rental->mobil ? $rental->mobil->merk.' '.$rental->mobil->nama_mobil : '-',
             'harga_mobil' => $this->rupiah($rental->price_per_day),
-            'tanggal' => $rental->start_date->format('d M Y').' - '.$rental->end_date->format('d M Y'),
+            'tanggal' => $rental->start_date->format('d M Y H:i').' – '.$rental->end_date->format('d M Y H:i'),
             'durasi' => $rental->duration.' hari',
             'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
             'penerimaan' => $rental->addOn?->handover_method?->value ?? 'Dijemput sopir',
@@ -930,16 +963,6 @@ class PemesananController extends Controller
     private function rupiah(int $amount): string
     {
         return 'Rp '.number_format($amount, 0, ',', '.');
-    }
-
-    /**
-     * Jumlah hari kalender inklusif, tanpa pecahan dari waktu end_of_day.
-     *
-     * Contoh: 20 Desember sampai 22 Desember dihitung 3 hari.
-     */
-    private function hitungDurasi(Carbon $start, Carbon $end): int
-    {
-        return (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
     }
 
     /**

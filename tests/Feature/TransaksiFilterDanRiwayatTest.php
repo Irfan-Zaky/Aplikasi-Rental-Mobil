@@ -63,6 +63,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'trx_code' => 'TRX-AKTIF-01',
             'customer_name' => 'Budi Aktif',
             'status' => RentalStatus::Berjalan,
+            'start_date' => '2026-11-25 10:00:00',
+            'end_date' => '2026-11-26 10:00:00',
         ]);
 
         // Transaksi sudah selesai & dibatalkan
@@ -79,6 +81,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $response->assertOk();
         $response->assertSee('TRX-AKTIF-01');
         $response->assertSee('Budi Aktif');
+        $response->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
         $response->assertDontSee('TRX-SELESAI-01');
         $response->assertDontSee('Joko Selesai');
     }
@@ -190,6 +193,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'account_id' => $this->customer->account_id,
             'trx_code' => 'TRX-ARSIP-SELESAI',
             'status' => RentalStatus::Selesai,
+            'start_date' => '2026-11-25 10:00:00',
+            'end_date' => '2026-11-26 10:00:00',
         ]);
 
         $rentalBatal = Rental::factory()->create([
@@ -209,6 +214,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('admin.riwayat-transaksi'));
         $response->assertOk();
         $response->assertSee('TRX-ARSIP-SELESAI');
+        $response->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
         $response->assertSee('TRX-ARSIP-BATAL');
         $response->assertDontSee('TRX-BELUM-SELESAI');
     }
@@ -256,6 +262,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'car_id' => $mobil->car_id,
             'trx_code' => 'TRX-CUST-AKTIF',
             'status' => RentalStatus::Berjalan,
+            'start_date' => '2026-11-25 10:00:00',
+            'end_date' => '2026-11-26 10:00:00',
         ]);
 
         $rentalSelesai = Rental::factory()->create([
@@ -278,6 +286,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $respSemua = $this->actingAs($this->customer)->get(route('customer.riwayat', ['tab' => 'semua']));
         $respSemua->assertOk();
         $respSemua->assertSee('TRX-CUST-AKTIF');
+        $respSemua->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
         $respSemua->assertSee('TRX-CUST-SELESAI');
         $respSemua->assertDontSee('TRX-ORANG-LAIN');
 
@@ -301,6 +310,8 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'account_id' => $this->customer->account_id,
             'car_id' => $mobil->car_id,
             'status' => RentalStatus::Berjalan,
+            'start_date' => '2026-11-25 10:00:00',
+            'end_date' => '2026-11-26 10:00:00',
         ]);
 
         AddOn::create([
@@ -313,12 +324,14 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.transaksi.show', $rental))
             ->assertOk()
-            ->assertSee('Diantar (Jl. Merdeka No. 45)');
+            ->assertSee('Diantar (Jl. Merdeka No. 45)')
+            ->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
 
         $this->actingAs($this->customer)
             ->get(route('customer.detail-pesanan', ['id' => $rental->rental_id]))
             ->assertOk()
-            ->assertSee('Diantar (Jl. Merdeka No. 45)');
+            ->assertSee('Diantar (Jl. Merdeka No. 45)')
+            ->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
     }
 
     public function test_admin_mengonfirmasi_pembayaran_dan_menerbitkan_kode_booking(): void
@@ -583,6 +596,37 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         ]);
     }
 
+    public function test_admin_menyelesaikan_pengembalian_tepat_pada_end_date_tanpa_denda(): void
+    {
+        $this->travelTo('2026-11-24 10:00:00');
+
+        $mobil = Car::factory()->create(['status' => CarStatus::Disewa]);
+        $rental = Rental::factory()->create([
+            'account_id' => $this->customer->account_id,
+            'car_id' => $mobil->car_id,
+            'status' => RentalStatus::Berjalan,
+            'end_date' => now(),
+            'late_fee_per_hour' => 25000,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.transaksi.selesaikan', $rental))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Transaksi berhasil diselesaikan.');
+
+        $this->assertDatabaseHas('rental', [
+            'rental_id' => $rental->rental_id,
+            'status' => RentalStatus::Selesai->value,
+            'late_fee' => 0,
+            'returned_at' => '2026-11-24 10:00:00',
+        ]);
+        $this->assertDatabaseCount('payment', 0);
+        $this->assertDatabaseHas('booking_history', [
+            'rental_id' => $rental->rental_id,
+            'status' => RentalStatus::Selesai->value,
+        ]);
+    }
+
     public function test_admin_menyelesaikan_pengembalian_terlambat_dengan_payment_denda(): void
     {
         $this->travelTo('2026-11-24 10:00:00');
@@ -723,7 +767,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'account_id' => $this->customer->account_id,
             'car_id' => $mobil->car_id,
             'status' => RentalStatus::Terlambat,
-            'end_date' => '2026-11-23 23:59:59',
+            'end_date' => '2026-11-23 10:00:00',
             'price_per_day' => 500000,
         ]);
 
@@ -736,7 +780,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
             'rental_id' => $rental->rental_id,
             'status' => RentalStatus::Selesai->value,
             'late_fee' => 0,
-            'returned_at' => '2026-11-23 23:59:59',
+            'returned_at' => '2026-11-23 10:00:00',
         ]);
         $this->assertDatabaseCount('payment', 0);
         $this->assertDatabaseHas('booking_history', [
@@ -802,7 +846,7 @@ class TransaksiFilterDanRiwayatTest extends TestCase
         $rental = Rental::factory()->create([
             'account_id' => $this->customer->account_id,
             'status' => RentalStatus::Terlambat,
-            'end_date' => '2026-11-23 23:59:59',
+            'end_date' => '2026-11-23 10:00:00',
             'price_per_day' => 500000,
         ]);
 

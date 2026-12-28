@@ -117,10 +117,10 @@ class Rental extends Model
     }
 
     /**
-     * Rental yang tanggalnya beririsan dengan rentang inklusif [mulai, selesai].
+     * Rental yang waktu sewanya beririsan dengan rentang inklusif [mulai, selesai].
      *
-     * Inklusif artinya satu hari yang sama tetap dianggap bentrok. Contoh:
-     * rental 20-22 Desember beririsan dengan permintaan 22-24 Desember.
+     * Perbandingan memakai datetime penuh. Rental yang berakhir tepat pada saat
+     * rental baru dimulai tetap dianggap bentrok.
      */
     #[Scope]
     protected function beririsan(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void

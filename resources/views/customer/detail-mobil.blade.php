@@ -9,8 +9,9 @@
         $fotoUtama = $mobil?->fotoUtama?->path_foto;
         $dapatDipesan = $dapatDipesan ?? true;
         $labelStatusDetail = $mobil?->status ?? 'Tersedia';
+        $jamMulai = $jamMulai ?? '';
 
-        $tanggalMulaiTerpilih = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null);
+        $tanggalMulaiTerpilih = filled($tanggalMulai ?? null) && filled($tanggalSelesai ?? null) && filled($jamMulai);
 
         if (! $dapatDipesan
             && $labelStatusDetail === \App\Enums\CarStatus::Tersedia->value
@@ -33,6 +34,7 @@
             <a id="btn-kembali" href="{{ route('customer.katalog', array_filter([
                 'tanggal_mulai' => $tanggalMulai ?? null,
                 'tanggal_selesai' => $tanggalSelesai ?? null,
+                'jam_mulai' => $jamMulai ?: null,
             ])) }}" aria-label="Kembali ke Katalog"
                 class="position-absolute start-0 ms-3 d-flex align-items-center justify-content-center rounded-circle bg-light text-decoration-none text-dark fw-bold fs-3 pb-1"
                 style="width: 40px; height: 40px; color: #0b1d33;">&lsaquo;</a>
@@ -152,6 +154,7 @@
         <form id="form-pilih-mobil" action="{{ route('customer.ketersediaan-mobil') }}" method="get"
             @if (! $bisaLanjut) onsubmit="return false;" @endif>
             <input type="hidden" name="id" id="input-id-mobil" value="{{ $mobil?->car_id ?? '' }}">
+            <input type="hidden" name="jam-mulai" value="{{ $jamMulai }}">
             @if ($tanggalMulaiTerpilih)
                 <input type="hidden" name="tanggal-mulai" value="{{ $tanggalMulai }}">
                 <input type="hidden" name="tanggal-selesai" value="{{ $tanggalSelesai }}">

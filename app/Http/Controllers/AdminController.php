@@ -116,7 +116,7 @@ class AdminController extends Controller
                 'kode' => $rental->booking_code ?? $rental->trx_code,
                 'nama_customer' => $rental->customer_name,
                 'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-                'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+                'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
                 'total_biaya' => 'Rp '.number_format($rental->total_rental, 0, ',', '.'),
                 'status' => $rental->status->value,
                 'metode_pembayaran' => $paymentSewa?->method?->value ?? '-',
@@ -159,7 +159,7 @@ class AdminController extends Controller
             'nama_customer' => $rental->customer_name,
             'no_hp' => $rental->customer_phone,
             'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-            'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+            'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
             'durasi' => $rental->duration.' hari',
             'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
             'penerimaan' => $rental->addOn?->handover_method?->value === 'Diantar'
@@ -182,7 +182,6 @@ class AdminController extends Controller
         $bisaDikonfirmasi = $this->bisaKonfirmasiPembayaran($rental->status, $paymentSewa);
         $sudahSerahTerima = $rental->bookingHistories
             ->contains(fn ($history): bool => $history->note === self::CATATAN_SERAH_TERIMA);
-
 
         $now = now();
         $terlambat = $now->greaterThan($rental->end_date);
@@ -612,7 +611,7 @@ class AdminController extends Controller
                 'kode' => $rental->booking_code ?? $rental->trx_code,
                 'nama_customer' => $rental->customer_name,
                 'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-                'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+                'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
                 'metode_pembayaran' => $paymentSewa?->method?->value ?? '-',
                 'total_biaya' => 'Rp '.number_format($totalKeseluruhan, 0, ',', '.'),
                 'status' => $rental->status->value,
@@ -676,7 +675,7 @@ class AdminController extends Controller
             'kode' => $rental->booking_code ?? $rental->trx_code,
             'nama_customer' => $rental->customer_name,
             'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-            'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+            'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
             'durasi' => $rental->duration.' Hari',
             'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
             'penerimaan' => $rental->addOn?->handover_method?->value === 'Diantar' ? 'Diantar' : 'Ambil di Garasi',

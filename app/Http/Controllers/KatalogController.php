@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Car;
+use App\Services\Rental\RentangSewa;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ use Throwable;
  */
 class KatalogController extends Controller
 {
+    public function __construct(private RentangSewa $rentangSewa) {}
+
     public function index(Request $request): View
     {
         $keyword = $request->string('keyword')->trim()->toString();
@@ -25,17 +28,22 @@ class KatalogController extends Controller
         $jenis = $request->string('jenis')->trim()->toString();
         $hargaMin = $request->filled('harga_min') ? (int) $request->input('harga_min') : null;
         $hargaMax = $request->filled('harga_max') ? (int) $request->input('harga_max') : null;
-        $rentangTanggal = $this->rentangTanggal(
-            $request->string('tanggal_mulai')->trim()->toString(),
-            $request->string('tanggal_selesai')->trim()->toString(),
-        );
+        $tanggalMulai = $request->string('tanggal_mulai')->trim()->toString();
+        $tanggalSelesai = $request->string('tanggal_selesai')->trim()->toString();
+        $jamMulai = $request->string('jam_mulai')->trim()->toString();
+
+        if ($jamMulai === '') {
+            $jamMulai = $request->string('jam-mulai')->trim()->toString();
+        }
+
+        $rentangTanggal = $this->rentangTanggal($tanggalMulai, $jamMulai, $tanggalSelesai);
 
         // Filter teks dan harga hanya mempersempit daftar mobil.
         // Filter tanggal juga membatasi hasil ke mobil yang dapat dipesan pada rentang itu.
         $carsQuery = Car::query()->tampilDiKatalog();
 
         if ($rentangTanggal !== null) {
-            $carsQuery->tersediaUntuk($rentangTanggal[0], $rentangTanggal[1]);
+            $carsQuery->tersediaUntuk($rentangTanggal['start'], $rentangTanggal['end']);
         }
 
         $cars = $carsQuery
@@ -92,47 +100,58 @@ class KatalogController extends Controller
             'selectedJenis' => $jenis,
             'hargaMin' => $hargaMin,
             'hargaMax' => $hargaMax,
-            'tanggalMulai' => $rentangTanggal !== null ? $rentangTanggal[0]->toDateString() : '',
-            'tanggalSelesai' => $rentangTanggal !== null ? $rentangTanggal[1]->toDateString() : '',
+            'tanggalMulai' => $rentangTanggal !== null ? $tanggalMulai : '',
+            'tanggalSelesai' => $rentangTanggal !== null ? $tanggalSelesai : '',
+            'jamMulai' => $rentangTanggal !== null ? $jamMulai : '',
+            'labelTanggalMulai' => $rentangTanggal !== null
+                ? $rentangTanggal['start']->format('d M Y H:i')
+                : '',
+            'labelTanggalSelesai' => $rentangTanggal !== null
+                ? $rentangTanggal['end']->format('d M Y H:i')
+                : '',
             'labelRentangTanggal' => $rentangTanggal !== null
-                ? $rentangTanggal[0]->translatedFormat('d M Y').' – '.$rentangTanggal[1]->translatedFormat('d M Y')
+                ? $rentangTanggal['start']->format('d M Y H:i')
+                    .' – '.$rentangTanggal['end']->format('d M Y H:i')
                 : '',
             'isFilterAktif' => $keyword !== ''
                 || $merk !== ''
                 || $jenis !== ''
                 || $hargaMin !== null
                 || $hargaMax !== null
+                || $jamMulai !== ''
                 || $rentangTanggal !== null,
         ]);
     }
 
     /**
-     * Mengubah dua string tanggal menjadi pasangan Carbon [mulai, selesai].
+     * Mengubah input tanggal dan jam mulai menjadi rentang sewa.
      *
      * Mengembalikan null bila filter tidak lengkap/tidak valid, sehingga filter
      * tanggal dianggap tidak aktif (bukan menampilkan halaman error).
      *
-     * @return array{0: Carbon, 1: Carbon}|null
+     * @return array{start: Carbon, end: Carbon, duration: int}|null
      */
-    private function rentangTanggal(string $mulai, string $selesai): ?array
+    private function rentangTanggal(string $mulai, string $jamMulai, string $selesai): ?array
     {
-        if ($mulai === '' || $selesai === '') {
+        if ($mulai === '' || $jamMulai === '' || $selesai === '') {
+            return null;
+        }
+
+        if (preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $jamMulai) !== 1) {
             return null;
         }
 
         try {
-            // Tanda "!" mereset waktu ke 00:00:00 agar parser tidak memakai jam sekarang.
-            $start = Carbon::createFromFormat('!Y-m-d', $mulai)->startOfDay();
-            $end = Carbon::createFromFormat('!Y-m-d', $selesai)->endOfDay();
+            $rentang = $this->rentangSewa->hitung($mulai, $jamMulai, $selesai);
         } catch (Throwable) {
             return null;
         }
 
-        // Tanggal masa lalu atau rentang terbalik diabaikan.
-        if ($start->isBefore(today()) || $end->lessThan($start)) {
+        // Waktu mulai masa lalu atau rentang terbalik diabaikan.
+        if ($rentang['start']->isBefore(now())) {
             return null;
         }
 
-        return [$start, $end];
+        return $rentang;
     }
 }

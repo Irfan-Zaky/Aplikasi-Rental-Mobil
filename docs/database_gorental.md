@@ -130,9 +130,9 @@ Nama tabel dan PK mengikuti rancangan (`car_photo`, `photo_id`).
 | invoice_issued_at | timestamp | ya | |
 | account_id | FK account.account_id | tidak | restrictOnDelete |
 | car_id | FK car.car_id | tidak | restrictOnDelete |
-| start_date | datetime | tidak | Tanggal mulai pukul 00:00:00 |
-| end_date | datetime | tidak | Tanggal selesai pukul 23:59:59 |
-| duration | smallint unsigned | tidak | Jumlah hari kalender inklusif |
+| start_date | datetime | tidak | Tanggal dan jam mulai sewa: `tanggal_mulai` + `jam_mulai` dari input customer (bukan dipaksa `00:00:00`) |
+| end_date | datetime | tidak | `start_date` + `duration` × 24 jam (mis. mulai 12 Okt 10:00, `duration = 3` → 15 Okt 10:00) |
+| duration | smallint unsigned | tidak | Jumlah hari kalender inklusif; `end_date = start_date + duration × 24 jam` |
 | price_per_day | unsignedInteger | tidak | Snapshot `car.harga_sewa` |
 | subtotal | unsignedInteger | tidak | `price_per_day × duration` |
 | total_rental | unsignedInteger | tidak | `subtotal + add_on.driver_fee` |

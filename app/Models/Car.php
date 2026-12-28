@@ -83,20 +83,21 @@ class Car extends Model
     /**
      * Mobil yang dapat dipesan untuk rentang tanggal tertentu (aturan 3.1).
      *
-     * Tiga syarat: status bukan Perbaikan/Nonaktif, jadwal nonaktif tidak masuk
-     * rentang, dan tidak ada rental pemblokir yang tanggalnya beririsan.
+     * Tiga syarat: status bukan Perbaikan/Nonaktif, jadwal nonaktif belum mulai
+     * pada atau sebelum waktu sewa selesai, dan tidak ada rental pemblokir yang
+     * waktunya beririsan (perbandingan datetime penuh).
      */
     #[Scope]
     protected function tersediaUntuk(Builder $query, CarbonInterface $mulai, CarbonInterface $selesai): void
     {
         $query->whereNotIn('status', [CarStatus::Perbaikan->value, CarStatus::Nonaktif->value])
             ->where(function (Builder $query) use ($selesai): void {
-                // nonaktif_at harus benar-benar setelah tanggal sewa selesai.
+                // nonaktif_at harus benar-benar setelah datetime sewa selesai.
                 $query->whereNull('nonaktif_at')
                     ->orWhere('nonaktif_at', '>', $selesai);
             })
             ->whereDoesntHave('rentals', function (Builder $query) use ($mulai, $selesai): void {
-                // Beririsan = ada rental lain yang menempati tanggal yang sama.
+                // Beririsan = ada rental lain yang menempati rentang waktu yang sama.
                 $query->beririsan($mulai, $selesai)->pemblokir();
             });
     }

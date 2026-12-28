@@ -6,8 +6,9 @@
     @php
         $mobil = $mobil ?? null;
         $queryTanggal = array_filter([
-            'tanggal-mulai' => $tanggalMulai ?? null,
-            'tanggal-selesai' => $tanggalSelesai ?? null,
+            'tanggal-mulai' => $tanggalMulaiInput ?? null,
+            'tanggal-selesai' => $tanggalSelesaiInput ?? null,
+            'jam-mulai' => $jamMulai ?? null,
         ]);
         $urlDetail = $mobil ? route('customer.detail-mobil', array_merge(['mobil' => $mobil->car_id], $queryTanggal)) : route('customer.katalog');
     @endphp
@@ -74,8 +75,9 @@
 
         <form action="{{ route('customer.syarat') }}" method="get">
             <input type="hidden" name="id" value="{{ $mobil?->car_id ?? '' }}">
-            <input type="hidden" name="tanggal-mulai" value="{{ $tanggalMulai ?? '' }}">
-            <input type="hidden" name="tanggal-selesai" value="{{ $tanggalSelesai ?? '' }}">
+            <input type="hidden" name="tanggal-mulai" value="{{ $tanggalMulaiInput ?? '' }}">
+            <input type="hidden" name="tanggal-selesai" value="{{ $tanggalSelesaiInput ?? '' }}">
+            <input type="hidden" name="jam-mulai" value="{{ $jamMulai ?? '' }}">
             <div class="fixed-bottom bg-white py-3 px-3 border-top shadow-sm">
                 <div class="container p-0">
                     <button type="submit"

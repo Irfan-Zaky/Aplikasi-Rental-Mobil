@@ -643,8 +643,8 @@ class CarFlowTest extends TestCase
         $mobil = Car::factory()->create(['status' => 'Tersedia']);
         Rental::factory()->for($mobil, 'mobil')->create([
             'status' => RentalStatus::MenungguVerifikasi,
-            'start_date' => '2026-12-02 00:00:00',
-            'end_date' => '2026-12-05 23:59:59',
+            'start_date' => '2026-12-02 10:00:00',
+            'end_date' => '2026-12-05 10:00:00',
             'expires_at' => null,
         ]);
 

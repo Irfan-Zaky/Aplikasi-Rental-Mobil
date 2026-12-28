@@ -47,7 +47,7 @@ class CustomerController extends Controller
             'nama_mobil' => $rentalTerakhir->mobil
                 ? ($rentalTerakhir->mobil->merk.' '.$rentalTerakhir->mobil->nama_mobil)
                 : 'Car',
-            'tgl_sewa' => $rentalTerakhir->start_date->format('d M').' - '.$rentalTerakhir->end_date->format('d M Y'),
+            'tgl_sewa' => $rentalTerakhir->start_date->format('d M Y H:i').' - '.$rentalTerakhir->end_date->format('d M Y H:i'),
             'total_biaya' => 'Rp '.number_format($rentalTerakhir->total_rental + ($rentalTerakhir->late_fee ?? 0), 0, ',', '.'),
             'status' => $rentalTerakhir->status->value,
         ] : null;
@@ -106,7 +106,7 @@ class CustomerController extends Controller
                 'kode' => $rental->booking_code ?? $rental->trx_code,
                 'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : 'Car',
                 'foto_mobil' => $fotoPath ? asset('storage/'.$fotoPath) : asset('img/foto-mobil-kecil.png'),
-                'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+                'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
                 'total_biaya' => 'Rp '.number_format($total, 0, ',', '.'),
                 'status' => $rental->status->value,
             ];
@@ -196,7 +196,7 @@ class CustomerController extends Controller
             'invoice' => $invoice,
             'invoice_url' => $tautanInvoice,
             'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-            'tgl_sewa' => $rental->start_date->format('d M').' - '.$rental->end_date->format('d M Y'),
+            'tgl_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
             'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
             'penerimaan' => $rental->addOn?->handover_method?->value === 'Diantar'
                 ? 'Diantar ('.($rental->addOn->pickup_point ?? '-').')'
@@ -256,7 +256,7 @@ class CustomerController extends Controller
                 'kode_booking' => $rental->booking_code ?? '-',
                 'nama_customer' => $rental->customer_name,
                 'nama_mobil' => $rental->mobil ? ($rental->mobil->merk.' '.$rental->mobil->nama_mobil) : '-',
-                'tanggal_sewa' => $rental->start_date->translatedFormat('d M Y').' - '.$rental->end_date->translatedFormat('d M Y'),
+                'tanggal_sewa' => $rental->start_date->format('d M Y H:i').' - '.$rental->end_date->format('d M Y H:i'),
                 'layanan' => $rental->self_driver ? 'Lepas Kunci' : 'Dengan Sopir',
                 'durasi' => $rental->duration,
                 'harga_per_hari' => $this->rupiah($rental->price_per_day),

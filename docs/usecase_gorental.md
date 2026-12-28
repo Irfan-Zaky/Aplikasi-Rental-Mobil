@@ -78,6 +78,8 @@ Mobil **dapat dipesan** untuk periode `[S, E]` bila **ketiganya** terpenuhi:
 2. Tidak ada rental lain berstatus pemblokir dengan `existing.start_date <= E AND existing.end_date >= S`.
 3. `car.nonaktif_at` kosong atau `car.nonaktif_at > E` (jadwal nonaktif belum mulai).
 
+`S` dan `E` adalah datetime penuh: `S = start_date` (tanggal mulai + jam mulai) dan `E = end_date = S + duration × 24 jam` (lihat 3.2). Perbandingan memakai waktu penuh, sehingga rental yang berakhir tepat pada saat yang sama dengan rental baru dimulai tetap dianggap bentrok.
+
 Status pemblokir: `Menunggu Pembayaran` (hanya bila `expires_at > now()`), `Menunggu Verifikasi`, `Pembayaran Berhasil`, `Berjalan`, `Terlambat`.
 
 Status `Disewa` **tidak** memblokir tanggal lain. Hanya informasi badge.
@@ -88,18 +90,22 @@ Badge katalog tanpa filter tanggal mengikuti status operasional: `Tersedia`, `Di
 
 ```text
 duration     = jumlah hari kalender inklusif   (12–14 Okt = 3 hari)
-start_date   = tanggal mulai   pukul 00:00:00
-end_date     = tanggal selesai pukul 23:59:59
+start_date   = tanggal mulai + jam mulai (input customer, format H:i)
+end_date     = start_date + (24 jam × duration)
 subtotal     = harga_sewa × duration
 driver_fee   = config('rental.driver_fee_per_day') × duration   (0 bila lepas kunci)
 total_rental = subtotal + driver_fee
 late_fee     = jam × rental.late_fee_per_hour   (jam = max(1, ceil(menit / 60)))
 ```
 
+- `jam_mulai` wajib diisi customer saat memilih tanggal di katalog. `start_date` mengikuti tanggal mulai dan jam mulai, bukan dipaksa pukul `00:00:00`.
+- `end_date` adalah `24 jam × duration` setelah `start_date`, bukan pukul `23:59:59` pada tanggal selesai. Contoh: mulai 12 Okt pukul 10:00 dengan tanggal selesai 14 Okt → `duration = 3` → `end_date = 15 Okt pukul 10:00`. Untuk sewa 1 hari (tanggal mulai = tanggal selesai), `end_date` = 24 jam setelah jam mulai.
+- `duration`, `subtotal`, dan `total_rental` tidak berubah rumusnya; hanya `start_date` dan `end_date` yang menyimpan waktu.
 - `price_per_day` disalin ke rental sebagai snapshot.
 - `late_fee` dihitung dari `rental.late_fee_per_hour` (snapshot `car.nominal_denda` saat rental dibuat) dan tidak bergantung pada `price_per_day`.
 - `late_fee` **tidak** masuk `total_rental`.
-- Tanggal mulai tidak boleh di masa lalu. Tanggal selesai tidak boleh sebelum tanggal mulai.
+- Waktu mulai (`tanggal mulai` + `jam mulai`) tidak boleh di masa lalu. Tanggal selesai tidak boleh sebelum tanggal mulai.
+- Tampilan tanggal sewa di seluruh layar menampilkan tanggal dan jam (`start_date` dan `end_date`, format `d M Y H:i`).
 - Semua nilai uang adalah rupiah bulat (integer).
 
 ### 3.3 Pembuatan rental (atomik)
@@ -208,10 +214,10 @@ Tarif denda per jam tidak memakai konfigurasi; nilainya diambil dari snapshot `r
 - **Hasil:** customer memilih mobil dan lanjut ke F004.
 
 1. Customer membuka katalog. Sistem menampilkan daftar mobil berstatus bukan `Nonaktif`, foto utama, harga/hari, badge status.
-2. Customer mencari dan memfilter berdasarkan **merek, jenis, harga sewa, dan rentang tanggal sewa**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog. Rentang tanggal diterapkan lewat tombol **Terapkan**; tombol **Hapus** mengosongkan pilihan tanggal.
+2. Customer mencari dan memfilter berdasarkan **merek, jenis, harga sewa, rentang tanggal sewa, dan jam mulai**. Opsi filter merek dan jenis diambil dari nilai `DISTINCT` pada `car` yang ditampilkan di katalog. Rentang tanggal dan jam mulai diterapkan lewat tombol **Terapkan**; tombol **Hapus** mengosongkan pilihan tanggal dan jam mulai.
 3. Bila rentang tanggal dipilih, katalog hanya menampilkan mobil yang **dapat dipesan** untuk rentang itu (aturan 3.1). Mobil yang terbooking rental pemblokir, `Perbaikan`, atau dijadwalkan nonaktif pada rentang tersebut tidak ditampilkan. Badge pada kartu menunjukkan `Tersedia` untuk rentang yang dipilih.
 4. Tanpa filter tanggal, badge pada kartu menampilkan **status operasional saat ini** (`car.status`): `Tersedia`, `Disewa`, atau `Perbaikan`. Status ini bukan ketersediaan tanggal: mobil yang sudah dibooking untuk tanggal tertentu tetap berbadge `Tersedia` hari ini.
-5. Tanggal yang dipilih diteruskan ke halaman detail agar customer tidak perlu memilih ulang.
+5. Tanggal dan jam mulai yang dipilih diteruskan ke halaman detail agar customer tidak perlu memilih ulang.
 6. Customer membuka detail: foto, nama, merek, jenis, spesifikasi, harga, status, dan rentang tanggal yang dipilih (bila ada).
 7. Customer menekan Pilih Mobil. Bila tanggal belum dipilih, tombol Pilih Mobil dinonaktifkan dan customer diarahkan memilih tanggal di katalog terlebih dahulu. Bila tanggal sudah dipilih, sistem melanjutkan ke C-08 Cek Ketersediaan (F004).
 
@@ -253,7 +259,7 @@ Tarif denda per jam tidak memakai konfigurasi; nilainya diambil dari snapshot `r
 
 Urutan wajib:
 
-1. **C-05/C-06 Pilih Tanggal & Mobil:** customer memilih rentang tanggal di katalog (F002), lalu membuka detail mobil. Tanggal yang dipilih diteruskan ke detail mobil. Jika customer menekan Pilih Car tanpa tanggal, tombol dinonaktifkan dan customer diminta memilih tanggal di katalog terlebih dahulu.
+1. **C-05/C-06 Pilih Tanggal & Mobil:** customer memilih rentang tanggal dan jam mulai di katalog (F002), lalu membuka detail mobil. Tanggal dan jam mulai yang dipilih diteruskan ke detail mobil. Jika customer menekan Pilih Car tanpa tanggal, tombol dinonaktifkan dan customer diminta memilih tanggal di katalog terlebih dahulu.
 2. **C-08 Cek Ketersediaan:** dari detail mobil, customer menekan Pilih Car. Sistem memvalidasi tanggal dan memeriksa aturan 3.1. Tersedia → tampilkan hasil ketersediaan lalu Lanjutkan. Tidak tersedia → tampilkan modal S-01 di detail mobil (Ganti Tanggal / Ganti Mobil; Ganti Tanggal mengarah ke katalog).
 3. **C-09 Syarat & Ketentuan:** customer wajib mencentang persetujuan. Tanpa centang, tombol Setuju & Lanjut nonaktif (S-02).
 4. **C-10 Pilih Layanan:** Dengan Sopir atau Lepas Kunci (`rental.self_driver`).

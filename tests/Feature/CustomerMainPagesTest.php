@@ -88,8 +88,8 @@ class CustomerMainPagesTest extends TestCase
         $rental = Rental::factory()->create([
             'account_id' => $customer->account_id,
             'car_id' => $car->car_id,
-            'start_date' => '2026-11-25 00:00:00',
-            'end_date' => '2026-11-26 23:59:59',
+            'start_date' => '2026-11-25 10:00:00',
+            'end_date' => '2026-11-26 10:00:00',
         ]);
 
         $url = route('customer.detail-pesanan', ['id' => $rental->rental_id], false);
@@ -98,13 +98,14 @@ class CustomerMainPagesTest extends TestCase
             ->assertOk()
             ->assertSee($url, false)
             ->assertSee('Toyota Avanza')
-            ->assertSee('25 Nov - 26 Nov 2026')
+            ->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00')
             ->assertSee('Rp 1.000.000')
             ->assertSee('Menunggu Pembayaran');
 
         $this->get($url)
             ->assertOk()
-            ->assertSee('Detail Pesanan');
+            ->assertSee('Detail Pesanan')
+            ->assertSee('25 Nov 2026 10:00 - 26 Nov 2026 10:00');
     }
 
     #[DataProvider('tahapStepper')]
@@ -674,8 +675,8 @@ class CustomerMainPagesTest extends TestCase
             'invoice_number' => 'INV-2026-0001',
             'invoice_issued_at' => '2026-11-24 10:00:00',
             'customer_name' => 'Budi Santoso',
-            'start_date' => '2026-10-12 00:00:00',
-            'end_date' => '2026-10-14 23:59:59',
+            'start_date' => '2026-10-12 10:00:00',
+            'end_date' => '2026-10-15 10:00:00',
             'duration' => 3,
             'price_per_day' => 450000,
             'subtotal' => 1350000,
@@ -703,6 +704,7 @@ class CustomerMainPagesTest extends TestCase
             ->assertSee('BK-7N4X9K')
             ->assertSee('Budi Santoso')
             ->assertSee('Toyota Avanza')
+            ->assertSee('12 Oct 2026 10:00 - 15 Oct 2026 10:00')
             ->assertSee('Lepas Kunci')
             ->assertSee('Dibayar via QRIS')
             ->assertSee('Rp 1.400.000')

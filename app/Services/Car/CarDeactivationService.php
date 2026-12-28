@@ -46,7 +46,7 @@ final class CarDeactivationService
             return $tanggalEfektif;
         }
 
-        // Hari setelah rental terakhir berakhir, karena tanggal sewa inklusif.
+        // Hari setelah tanggal end_date rental terakhir, bukan 24 jam setelah jam selesainya.
         $tanggalSelesaiRental = Carbon::parse($akhirRental)->addDay()->startOfDay();
 
         return $tanggalSelesaiRental->greaterThan($tanggalEfektif)
