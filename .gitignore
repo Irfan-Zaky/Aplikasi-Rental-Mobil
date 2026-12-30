@@ -8,7 +8,7 @@ AGENTS.md
 boost.json
 /.agents/
 /.gemini/
-/.github/skills/
+/.github/
 CLAUDE.md
 .env.backup
 .env.production
