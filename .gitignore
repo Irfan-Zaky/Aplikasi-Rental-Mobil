@@ -10,6 +10,7 @@ boost.json
 /.gemini/
 /.github/
 CLAUDE.md
+opencode.json
 .env.backup
 .env.production
 .phpactor.json
