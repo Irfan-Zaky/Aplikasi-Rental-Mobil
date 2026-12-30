@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Models\Account;
 use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,7 +20,8 @@ class AdminAuthFlowTest extends TestCase
         $admin = Account::where('email', 'octaimub@gmail.com')->firstOrFail();
 
         $this->assertSame('octavia', $admin->name);
-        $this->assertSame('admin', $admin->role);
+        // $this->assertSame('admin', $admin->role);
+        $this->assertSame(Role::Admin, $admin->role);
         $this->assertTrue($admin->isAdmin());
         $this->assertTrue(Hash::check('ketuakita', $admin->password));
         $this->assertSame(1, Account::count());

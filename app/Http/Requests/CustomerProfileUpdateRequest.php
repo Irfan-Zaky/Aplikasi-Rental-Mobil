@@ -24,9 +24,10 @@ class CustomerProfileUpdateRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if ($this->has('username')) {
+        if ($this->has('username') && $this->has('email')) {
             $this->merge([
                 'username' => Str::lower(trim((string) $this->input('username'))),
+                'email' => Str::lower(trim((string) $this->input('email'))),
             ]);
         }
     }
@@ -49,7 +50,6 @@ class CustomerProfileUpdateRequest extends FormRequest
             'email' => [
                 'required',
                 'string',
-                'lowercase',
                 'email',
                 'max:255',
                 Rule::unique(Account::class)->ignore($this->user()->account_id, 'account_id'),
