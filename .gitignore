@@ -1,6 +1,15 @@
 *.log
 .DS_Store
 .env
+format laporan - Kel. PBL113.pdf
+pbl-113 - Shortcut.lnk
+GEMINI.md
+AGENTS.md
+boost.json
+/.agents/
+/.gemini/
+/.github/skills/
+CLAUDE.md
 .env.backup
 .env.production
 .phpactor.json
